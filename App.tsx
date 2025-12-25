@@ -1,10 +1,6 @@
 
-/**
- * [CORE APPLICATION LOGIC]
- */
-
 import React, { useState, useEffect, useMemo } from 'react';
-import { Plus, Calendar, BarChart3, TrendingUp, History, ArrowUpRight, Sparkles, Settings as SettingsIcon, Tag as TagIcon, Shapes, Microscope, Eye, EyeOff, ChevronRight } from 'lucide-react';
+import { Plus, Calendar, BarChart3, History, Sparkles, Settings as SettingsIcon, Shapes, Eye, EyeOff } from 'lucide-react';
 import TradeCalendar from './components/TradeCalendar';
 import AddTradeModal from './components/AddTradeModal';
 import TradeDetailModal from './components/TradeDetailModal';
@@ -25,42 +21,16 @@ const generateId = () => {
 const INITIAL_EXAMPLES: Trade[] = [
   {
     id: 'example-1',
-    date: new Date(new Date().setDate(new Date().getDate() - 1)).toISOString(),
+    date: new Date().toISOString(),
     symbol: 'BTCUSDT',
     side: 'LONG',
-    strategy: 'High Volume Breakout',
-    session: '美盤 (NY)',
-    pnl: 1520,
-    rrRatio: 3.2,
+    strategy: 'Trend Continuation',
+    session: '美盤',
+    pnl: 1200,
+    rrRatio: 2.5,
     images: [],
-    notes: '比特幣在 69k 阻力位放量突破，回踩支撐確認後進場。止損設於突破 K 線低點，目標為上方流動性區。執行完美，R比達標。',
-    tags: ['Breakout', 'TrendFollowing', 'Engulfing']
-  },
-  {
-    id: 'example-2',
-    date: new Date(new Date().setDate(new Date().getDate() - 2)).toISOString(),
-    symbol: 'ETHUSDT',
-    side: 'SHORT',
-    strategy: 'Fakeout SFP',
-    session: '歐盤 (London)',
-    pnl: -450,
-    rrRatio: 1.0,
-    images: [],
-    notes: '以太幣在波段高點出現 SFP (Swing Failure Pattern)，但後續買盤力道強勁直接突破，觸及硬止損。交易計劃執行正確，雖然虧損但保護了本金。',
-    tags: ['Fakeout', 'CRT', 'Engulfing']
-  },
-  {
-    id: 'example-3',
-    date: new Date(new Date().setDate(new Date().getDate() - 3)).toISOString(),
-    symbol: 'XAUUSD',
-    side: 'LONG',
-    strategy: 'ICT Silver Bullet',
-    session: '美盤 (NY)',
-    pnl: 2850,
-    rrRatio: 4.5,
-    images: [],
-    notes: '黃金在美盤開盤後回填 FVG (Fair Value Gap)，符合 Silver Bullet 設置。進場後出現強勁擴張，最終在關鍵阻力位止盈離場。',
-    tags: ['Gxt Model', 'CRT', 'Breakout']
+    notes: '範例紀錄：趨勢回踩進場。',
+    tags: ['Trend']
   }
 ];
 
@@ -71,9 +41,9 @@ const App: React.FC = () => {
   const [isPrivacyActive, setIsPrivacyActive] = useState(false);
   
   const [settings, setSettings] = useState<UserSettings>({
-    frequentSymbols: ['BTCUSDT', 'XAUUSD', 'ETHUSDT', 'EURUSD'],
-    frequentRrRatios: [1, 2, 2.5, 3, 4],
-    frequentTags: ['Engulfing', 'Breakout', 'Fakeout', 'TrendFollowing', 'Gxt Model', 'CRT'],
+    frequentSymbols: ['BTCUSDT', 'XAUUSD', 'ETHUSDT'],
+    frequentRrRatios: [1, 2, 3],
+    frequentTags: ['Trend', 'Breakout', 'Fakeout'],
     frequentSessions: ['亞盤', '歐盤', '美盤'],
     pnlDisplayMode: 'ABBREVIATED',
     defaultTimePrecision: 'DATE_TIME'
@@ -84,36 +54,25 @@ const App: React.FC = () => {
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [selectedTrade, setSelectedTrade] = useState<Trade | null>(null);
 
-  const themeColor = appMode === 'JOURNAL' ? 'blue' : 'indigo';
-  const themeBg = appMode === 'JOURNAL' ? 'bg-blue-600' : 'bg-indigo-600';
-  const themeText = appMode === 'JOURNAL' ? 'text-blue-600' : 'text-indigo-600';
-
   useEffect(() => {
     const storageKey = appMode === 'JOURNAL' ? 'trades_journal_v1' : 'trades_backtest_v1';
     try {
       const savedTrades = localStorage.getItem(storageKey);
       if (savedTrades) {
-        const parsed = JSON.parse(savedTrades);
-        setTrades(parsed.length > 0 ? parsed : (appMode === 'JOURNAL' ? INITIAL_EXAMPLES : []));
+        setTrades(JSON.parse(savedTrades));
+      } else if (appMode === 'JOURNAL') {
+        setTrades(INITIAL_EXAMPLES);
       } else {
-        setTrades(appMode === 'JOURNAL' ? INITIAL_EXAMPLES : []);
+        setTrades([]);
       }
     } catch (e) {
-      console.error("Failed to load trades:", e);
       setTrades(appMode === 'JOURNAL' ? INITIAL_EXAMPLES : []);
     }
-    setSelectedDateKey(null);
   }, [appMode]);
 
   useEffect(() => {
     const storageKey = appMode === 'JOURNAL' ? 'trades_journal_v1' : 'trades_backtest_v1';
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(trades));
-    } catch (e) {
-      if (e instanceof DOMException && e.name === 'QuotaExceededError') {
-        alert("儲存空間已滿！");
-      }
-    }
+    localStorage.setItem(storageKey, JSON.stringify(trades));
   }, [trades, appMode]);
 
   const handleAddTrade = (newTrade: Omit<Trade, 'id'>) => {
@@ -139,136 +98,105 @@ const App: React.FC = () => {
   }, [trades, selectedDateKey]);
 
   return (
-    <div className={`min-h-screen bg-[#f8fafc] text-slate-800 selection:bg-${themeColor}-100 font-sans flex flex-col transition-all duration-500`}>
-      <header className="fixed top-0 left-0 right-0 z-40 bg-white/70 backdrop-blur-xl border-b border-slate-200/50">
+    <div className="min-h-screen bg-[#f8fafc] text-slate-800 font-sans flex flex-col">
+      <header className="fixed top-0 left-0 right-0 z-40 bg-white/80 backdrop-blur-xl border-b border-slate-200/50">
         <div className="max-w-7xl mx-auto px-6 h-14 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className={`w-9 h-9 bg-white border border-slate-100 rounded-xl flex items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95 cursor-pointer`}>
-                <TraderLifeLogo size={24} className={themeText} />
-            </div>
+            <TraderLifeLogo size={32} />
             <div className="flex flex-col">
               <span className="text-xs font-black tracking-tight text-slate-900 uppercase leading-none">TraderLife</span>
-              <span className={`text-[8px] font-bold ${themeText} uppercase tracking-widest leading-none mt-0.5`}>Official</span>
-            </div>
-            <div className="ml-2 flex bg-slate-100 p-0.5 rounded-full border border-slate-200">
-              <button onClick={() => setAppMode('JOURNAL')} className={`px-3 py-1 rounded-full text-[8px] font-black transition-all ${appMode === 'JOURNAL' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-400'}`}>日誌</button>
-              <button onClick={() => setAppMode('BACKTEST')} className={`px-3 py-1 rounded-full text-[8px] font-black transition-all ${appMode === 'BACKTEST' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-400'}`}>回測</button>
+              <span className="text-[8px] font-bold text-blue-600 uppercase tracking-widest mt-0.5">Journal</span>
             </div>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-3">
             <button 
               onClick={() => setIsPrivacyActive(!isPrivacyActive)} 
-              className={`p-2 rounded-xl transition-all ${isPrivacyActive ? 'bg-blue-600 text-white shadow-lg shadow-blue-200' : 'bg-slate-100 text-blue-900/40 hover:bg-slate-200'}`}
+              className={`p-2 rounded-xl ${isPrivacyActive ? 'bg-blue-600 text-white shadow-lg' : 'bg-slate-100 text-slate-400'}`}
             >
-              {isPrivacyActive ? <EyeOff size={16} /> : <Eye size={16} />}
+              {isPrivacyActive ? <EyeOff size={14} /> : <Eye size={14} />}
             </button>
-            <div className="flex flex-col items-end min-w-[80px]">
-              <span className="text-[8px] text-blue-900/60 font-black uppercase tracking-widest">{appMode === 'JOURNAL' ? 'Net Profit' : 'BT Profit'}</span>
-              <span className={`text-xs font-black mono leading-none ${totalPnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+            <div className="text-right">
+              <div className="text-[8px] font-black text-slate-400 uppercase">Total PnL</div>
+              <div className={`text-xs font-black mono ${totalPnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
                 {isPrivacyActive ? '••••' : (totalPnl >= 0 ? '+$' : '-$') + Math.abs(totalPnl).toLocaleString()}
-              </span>
+              </div>
             </div>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 pt-16 pb-24">
+      <main className="flex-1 max-w-7xl mx-auto w-full px-4 pt-20 pb-24">
         {activeView === 'CALENDAR' && (
-          <div className="mb-8 pt-4 flex flex-col items-center animate-in fade-in slide-in-from-top-4 duration-700">
-            <div className="relative mb-4">
-                <div className="absolute inset-0 bg-blue-500/10 blur-3xl rounded-full"></div>
-                <div className="relative bg-white border border-slate-100 p-6 rounded-[2.5rem] shadow-2xl shadow-blue-200/50 flex items-center justify-center transition-transform hover:scale-[1.02]">
-                    <TraderLifeLogo size={120} className={themeText} />
+          <div className="animate-in fade-in slide-in-from-top-4 duration-500">
+             <div className="mb-6 px-2">
+                <div className="flex items-center gap-2 mb-1">
+                  <Sparkles size={14} className="text-blue-600" />
+                  <span className="text-[10px] font-black text-blue-600 uppercase tracking-widest">DashBoard</span>
                 </div>
-            </div>
-            <div className="text-center space-y-1">
-                <h1 className="text-3xl font-black text-slate-900 tracking-tighter uppercase">TraderLife</h1>
-                <div className="flex items-center justify-center gap-2">
-                    <span className={`px-2 py-0.5 rounded-full ${themeBg} text-white text-[9px] font-black uppercase tracking-widest`}>
-                        {appMode}
-                    </span>
-                    <span className="text-[10px] text-slate-400 font-bold uppercase tracking-[0.3em]">Smart Trading Journal</span>
+                <h1 className="text-2xl font-black text-slate-900 uppercase tracking-tight">交易紀錄日曆</h1>
+             </div>
+             
+             <MonthSummary trades={trades} currentDate={currentDate} isPrivacyActive={isPrivacyActive} />
+             
+             <TradeCalendar 
+               trades={trades} 
+               currentDate={currentDate} 
+               selectedDate={selectedDateKey} 
+               onDateChange={setCurrentDate} 
+               onSelectDay={setSelectedDateKey} 
+               onSelectTrade={setSelectedTrade} 
+               settings={settings}
+               isPrivacyActive={isPrivacyActive}
+             />
+
+             {selectedDateKey && (
+                <div className="mt-6 animate-in slide-in-from-bottom-2 px-2">
+                  <div className="flex items-center gap-2 mb-4">
+                    <History size={14} className="text-slate-400" />
+                    <h3 className="text-xs font-black text-slate-500 uppercase tracking-widest">{selectedDateKey}</h3>
+                    <div className="h-px flex-1 bg-slate-200"></div>
+                  </div>
+                  <div className="grid grid-cols-1 gap-3">
+                    {tradesForSelectedDay.map(trade => (
+                      <div key={trade.id} onClick={() => setSelectedTrade(trade)} className="bg-white border border-slate-200 p-4 rounded-2xl flex justify-between items-center shadow-sm">
+                        <div className="flex flex-col">
+                          <span className="font-black text-slate-900 mono">{trade.symbol}</span>
+                          <span className="text-[9px] text-slate-400 uppercase font-black tracking-widest">{trade.side} • {trade.strategy}</span>
+                        </div>
+                        <div className={`font-black mono ${trade.pnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+                          {isPrivacyActive ? '••••' : (trade.pnl >= 0 ? '+$' : '-$') + Math.abs(trade.pnl).toLocaleString()}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-            </div>
+             )}
           </div>
         )}
 
-        <div className="mb-4 flex items-end justify-between px-2">
-            <div>
-              <div className="flex items-center gap-1.5 mb-0.5">
-                <Sparkles size={12} className={themeText} />
-                <span className={`text-[9px] font-bold ${themeText} uppercase tracking-[0.2em]`}>{appMode} MODE</span>
-              </div>
-              <h2 className="text-2xl font-black text-slate-900 tracking-tight">
-                  {activeView === 'CALENDAR' ? (appMode === 'JOURNAL' ? '交易日誌' : '回測紀錄') : 
-                   activeView === 'CATEGORIES' ? '標籤篩選' : 
-                   activeView === 'ANALYTICS' ? '績效分析' : '偏好設定'}
-              </h2>
-            </div>
-        </div>
-
-        <div className="transition-all duration-700">
-          {activeView === 'CALENDAR' ? (
-            <div className="space-y-4">
-              <MonthSummary trades={trades} currentDate={currentDate} isPrivacyActive={isPrivacyActive} />
-              <TradeCalendar 
-                trades={trades} 
-                currentDate={currentDate} 
-                selectedDate={selectedDateKey} 
-                onDateChange={setCurrentDate} 
-                onSelectDay={setSelectedDateKey} 
-                onSelectTrade={setSelectedTrade} 
-                settings={settings}
-                isPrivacyActive={isPrivacyActive}
-              />
-              {selectedDateKey && (
-                <div className="animate-in slide-in-from-bottom-4 duration-500 px-2">
-                  <div className="flex items-center gap-2 mb-4">
-                    <History size={14} className="text-blue-900/70" />
-                    <h3 className="text-xs font-black text-blue-900/80 uppercase tracking-wider">{selectedDateKey}</h3>
-                    <div className="h-px flex-1 bg-slate-200"></div>
-                  </div>
-                  {tradesForSelectedDay.length > 0 ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {tradesForSelectedDay.map(trade => (
-                        <div key={trade.id} onClick={() => setSelectedTrade(trade)} className="group bg-white border border-slate-200/60 rounded-[1.5rem] p-4 cursor-pointer hover:shadow-lg transition-all duration-300 flex flex-col gap-3 overflow-hidden">
-                          <div className="flex justify-between items-center">
-                              <span className="font-extrabold text-slate-900 mono text-base uppercase tracking-tight">{trade.symbol}</span>
-                              <span className={`font-black mono text-sm ${trade.pnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
-                                {isPrivacyActive ? '••••' : `$${Math.abs(trade.pnl).toLocaleString()}`}
-                              </span>
-                          </div>
-                          <div className="flex flex-wrap gap-1">
-                            {trade.session && <span className={`px-1.5 py-0.5 ${appMode === 'JOURNAL' ? 'bg-blue-100 text-blue-900' : 'bg-indigo-100 text-indigo-900'} rounded-lg text-[7px] font-black uppercase tracking-tight`}>{trade.session}</span>}
-                            {trade.tags?.slice(0, 3).map(tag => <span key={tag} className="px-1.5 py-0.5 bg-slate-100 text-blue-900/40 rounded-lg text-[7px] font-black uppercase">#{tag}</span>)}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : <div className="bg-slate-50 border border-slate-100 border-dashed rounded-[2rem] p-8 text-center text-blue-900/40 text-[10px] font-black uppercase tracking-widest">今日無紀錄</div>}
-                </div>
-              )}
-            </div>
-          ) : activeView === 'CATEGORIES' ? <CategoriesView trades={trades} onSelectTrade={setSelectedTrade} isPrivacyActive={isPrivacyActive} /> : activeView === 'ANALYTICS' ? <AnalyticsView trades={trades} isPrivacyActive={isPrivacyActive} /> : <SettingsView settings={settings} onUpdateSettings={setSettings} />}
-        </div>
+        {activeView === 'CATEGORIES' && <CategoriesView trades={trades} onSelectTrade={setSelectedTrade} isPrivacyActive={isPrivacyActive} />}
+        {activeView === 'ANALYTICS' && <AnalyticsView trades={trades} />}
+        {activeView === 'SETTINGS' && <SettingsView settings={settings} onUpdateSettings={setSettings} />}
       </main>
 
-      <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-full px-4">
-        <nav className="floating-nav rounded-[2.5rem] flex items-center justify-between p-1.5 max-w-md mx-auto bg-white/90 backdrop-blur-xl border border-white shadow-2xl">
-          <button onClick={() => { setActiveView('CALENDAR'); setSelectedDateKey(null); }} className={`flex-1 h-11 rounded-[2rem] flex flex-col items-center justify-center gap-0.5 transition-all ${activeView === 'CALENDAR' ? `${themeBg} text-white shadow-lg` : 'text-blue-900/40'}`}>
-            <Calendar size={16} /><span className="text-[7px] font-bold uppercase">首頁</span>
+      <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-full px-4 max-w-md">
+        <nav className="bg-white/90 backdrop-blur-xl border border-white shadow-2xl rounded-[2.5rem] p-1.5 flex items-center justify-between">
+          <button onClick={() => {setActiveView('CALENDAR'); setSelectedDateKey(null);}} className={`flex-1 h-12 rounded-[2rem] flex flex-col items-center justify-center gap-0.5 ${activeView === 'CALENDAR' ? 'bg-blue-600 text-white' : 'text-slate-400'}`}>
+            <Calendar size={18} /><span className="text-[8px] font-black uppercase">日曆</span>
           </button>
-          <button onClick={() => setActiveView('CATEGORIES')} className={`flex-1 h-11 rounded-[2rem] flex flex-col items-center justify-center gap-0.5 transition-all ${activeView === 'CATEGORIES' ? `${themeBg} text-white shadow-lg` : 'text-blue-900/40'}`}>
-            <Shapes size={16} /><span className="text-[7px] font-bold uppercase">分類</span>
+          <button onClick={() => setActiveView('CATEGORIES')} className={`flex-1 h-12 rounded-[2rem] flex flex-col items-center justify-center gap-0.5 ${activeView === 'CATEGORIES' ? 'bg-blue-600 text-white' : 'text-slate-400'}`}>
+            <Shapes size={18} /><span className="text-[8px] font-black uppercase">分類</span>
           </button>
-          <div className="px-1.5">
-            <button onClick={() => setIsAddModalOpen(true)} className={`w-11 h-11 ${appMode === 'JOURNAL' ? 'bg-slate-900' : 'bg-indigo-900'} rounded-full flex items-center justify-center text-white hover:${themeBg} transition-all shadow-xl`}><Plus size={20} strokeWidth={3} /></button>
+          <div className="px-1">
+            <button onClick={() => setIsAddModalOpen(true)} className="w-12 h-12 bg-slate-900 text-white rounded-full flex items-center justify-center shadow-xl active:scale-90 transition-transform">
+              <Plus size={24} strokeWidth={3} />
+            </button>
           </div>
-          <button onClick={() => setActiveView('ANALYTICS')} className={`flex-1 h-11 rounded-[2rem] flex flex-col items-center justify-center gap-0.5 transition-all ${activeView === 'ANALYTICS' ? `${themeBg} text-white shadow-lg` : 'text-blue-900/40'}`}>
-            <BarChart3 size={16} /><span className="text-[7px] font-bold uppercase">分析</span>
+          <button onClick={() => setActiveView('ANALYTICS')} className={`flex-1 h-12 rounded-[2rem] flex flex-col items-center justify-center gap-0.5 ${activeView === 'ANALYTICS' ? 'bg-blue-600 text-white' : 'text-slate-400'}`}>
+            <BarChart3 size={18} /><span className="text-[8px] font-black uppercase">分析</span>
           </button>
-          <button onClick={() => setActiveView('SETTINGS')} className={`flex-1 h-11 rounded-[2rem] flex flex-col items-center justify-center gap-0.5 transition-all ${activeView === 'SETTINGS' ? `${themeBg} text-white shadow-lg` : 'text-blue-900/40'}`}>
-            <SettingsIcon size={16} /><span className="text-[7px] font-bold uppercase">設定</span>
+          <button onClick={() => setActiveView('SETTINGS')} className={`flex-1 h-12 rounded-[2rem] flex flex-col items-center justify-center gap-0.5 ${activeView === 'SETTINGS' ? 'bg-blue-600 text-white' : 'text-slate-400'}`}>
+            <SettingsIcon size={18} /><span className="text-[8px] font-black uppercase">設定</span>
           </button>
         </nav>
       </div>
