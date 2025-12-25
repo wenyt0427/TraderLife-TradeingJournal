@@ -3,7 +3,7 @@
   "name": "TraderLife - Smart Trading Journal",
   "short_name": "TraderLife",
   "description": "Professional trading journal for disciplined traders.",
-  "start_url": "index.html",
+  "start_url": ".",
   "scope": "./",
   "display": "standalone",
   "background_color": "#f8fafc",
