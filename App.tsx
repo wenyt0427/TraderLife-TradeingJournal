@@ -128,7 +128,7 @@ const App: React.FC = () => {
   }, [trades, selectedDateKey]);
 
   return (
-    <div className={`min-h-screen bg-[#f8fafc] text-slate-800 selection:bg-${themeColor}-100 font-sans flex flex-col transition-all duration-500`}>
+    <div className={`min-h-screen bg-white text-slate-800 selection:bg-${themeColor}-100 font-sans flex flex-col transition-all duration-500`}>
       {showSplash && <SplashScreen onFinish={() => setShowSplash(false)} />}
       
       <header className="fixed top-0 left-0 right-0 z-40 bg-white/70 backdrop-blur-xl border-b border-slate-200/50">
