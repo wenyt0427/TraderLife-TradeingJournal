@@ -1,0 +1,193 @@
+
+import React, { useState, useMemo } from 'react';
+import { Trade } from '../types';
+import { Tag as TagIcon, Search, Filter, Hash, ChevronRight, TrendingUp, TrendingDown, Image as ImageIcon } from 'lucide-react';
+
+interface CategoriesViewProps {
+  trades: Trade[];
+  onSelectTrade: (trade: Trade) => void;
+}
+
+const CategoriesView: React.FC<CategoriesViewProps> = ({ trades, onSelectTrade }) => {
+  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // 提取所有唯一標籤及其計數
+  const tagData = useMemo(() => {
+    const counts: Record<string, number> = {};
+    trades.forEach(trade => {
+      trade.tags?.forEach(tag => {
+        counts[tag] = (counts[tag] || 0) + 1;
+      });
+    });
+    return Object.entries(counts)
+      .sort((a, b) => b[1] - a[1]) // 按使用次數排序
+      .map(([tag, count]) => ({ tag, count }));
+  }, [trades]);
+
+  // 根據選擇的標籤和搜尋關鍵字篩選交易
+  const filteredTrades = useMemo(() => {
+    return trades.filter(trade => {
+      const matchesSearch = trade.symbol.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                          trade.strategy.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchesTags = selectedTags.length === 0 || 
+                         selectedTags.every(tag => trade.tags?.includes(tag));
+      return matchesSearch && matchesTags;
+    }).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  }, [trades, selectedTags, searchQuery]);
+
+  const toggleTag = (tag: string) => {
+    setSelectedTags(prev => 
+      prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag]
+    );
+  };
+
+  return (
+    <div className="space-y-4 pb-24 animate-in fade-in duration-500">
+      {/* 頂部搜尋與統計 */}
+      <div className="glass-card rounded-[1.5rem] p-4 shadow-xl shadow-slate-200/50">
+        <div className="relative mb-4">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-blue-900/40" size={14} />
+          <input 
+            type="text" 
+            placeholder="搜尋交易標的或策略..." 
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="w-full bg-slate-50 border border-slate-100 rounded-xl py-2.5 pl-11 pr-4 text-[11px] font-black text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all"
+          />
+        </div>
+
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between px-1">
+            <h3 className="text-[9px] font-black text-slate-900 uppercase tracking-widest flex items-center gap-1.5">
+              <TagIcon size={11} className="text-blue-500" /> 策略標籤雲
+            </h3>
+            {selectedTags.length > 0 && (
+              <button 
+                onClick={() => setSelectedTags([])}
+                className="text-[8px] font-black text-blue-500 uppercase hover:underline"
+              >
+                清除全部 ({selectedTags.length})
+              </button>
+            )}
+          </div>
+          
+          <div className="flex flex-wrap gap-1.5">
+            {tagData.length > 0 ? tagData.map(({ tag, count }) => (
+              <button
+                key={tag}
+                onClick={() => toggleTag(tag)}
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[9px] font-black transition-all border ${
+                  selectedTags.includes(tag) 
+                  ? 'bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-100' 
+                  : 'bg-white border-slate-100 text-blue-900/50 hover:border-blue-200'
+                }`}
+              >
+                <span>#{tag}</span>
+                <span className={`px-1.5 py-0.5 rounded-md text-[7px] font-black ${
+                  selectedTags.includes(tag) ? 'bg-white/20 text-white' : 'bg-slate-100 text-blue-900/40'
+                }`}>
+                  {count}
+                </span>
+              </button>
+            )) : (
+              <p className="text-[9px] font-black text-blue-900/20 uppercase tracking-widest py-1">目前尚無標籤紀錄</p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* 篩選結果列表 */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between px-2">
+          <div className="flex items-center gap-2">
+            <Filter size={12} className="text-blue-900/40" />
+            <span className="text-[10px] font-black text-slate-900 uppercase tracking-wider">
+              符合條件的交易 ({filteredTrades.length})
+            </span>
+          </div>
+        </div>
+
+        {filteredTrades.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {filteredTrades.map(trade => (
+              <div 
+                key={trade.id}
+                onClick={() => onSelectTrade(trade)}
+                className="group relative bg-white border border-slate-100 rounded-[1.2rem] p-3.5 cursor-pointer hover:shadow-lg hover:border-blue-100 transition-all duration-300 overflow-hidden"
+              >
+                {/* 盈虧指示條 */}
+                <div className={`absolute left-0 top-0 bottom-0 w-1 ${
+                  trade.pnl >= 0 ? 'bg-emerald-500' : 'bg-rose-500'
+                }`}></div>
+
+                <div className="flex justify-between items-start mb-2.5">
+                  <div>
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <span className="text-base font-black text-slate-900 mono uppercase tracking-tighter leading-none">
+                        {trade.symbol}
+                      </span>
+                      <span className={`px-1.5 py-0.5 rounded-md text-[7px] font-black uppercase ${
+                        trade.side === 'LONG' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
+                      }`}>
+                        {trade.side}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-blue-900/60 text-[9px] font-black uppercase tracking-tight">
+                      <span className="font-bold">{new Date(trade.date).toLocaleDateString()}</span>
+                      <span className="text-slate-200">•</span>
+                      <span>{trade.session || 'Default Session'}</span>
+                    </div>
+                  </div>
+
+                  <div className="text-right">
+                    <div className={`text-base font-black mono tracking-tight leading-none mb-0.5 ${
+                      trade.pnl >= 0 ? 'text-emerald-600' : 'text-rose-600'
+                    }`}>
+                      {trade.pnl >= 0 ? '+' : ''}${Math.abs(trade.pnl).toLocaleString()}
+                    </div>
+                    <div className="text-blue-900/30 text-[8px] font-black mono uppercase">
+                      {trade.rrRatio}R Ratio
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-1 mt-auto">
+                  {trade.tags?.map(tag => (
+                    <span 
+                      key={tag} 
+                      className={`px-1.5 py-0.5 rounded-md text-[7px] font-black uppercase ${
+                        selectedTags.includes(tag) 
+                        ? 'bg-blue-600 text-white' 
+                        : 'bg-slate-50 text-blue-900/40'
+                      }`}
+                    >
+                      #{tag}
+                    </span>
+                  ))}
+                  {trade.images?.length > 0 && (
+                    <div className="ml-auto flex items-center gap-1 text-[7px] font-black text-blue-500 uppercase">
+                      <ImageIcon size={9} /> {trade.images.length}
+                    </div>
+                  )}
+                </div>
+                
+                <div className="absolute right-3 bottom-3 opacity-0 group-hover:opacity-100 transition-opacity">
+                   <ChevronRight size={14} className="text-blue-500" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="flex flex-col items-center justify-center py-12 bg-slate-50 rounded-[2rem] border border-dashed border-slate-200">
+            <Hash size={32} className="text-blue-900/10 mb-2" />
+            <p className="text-blue-900/40 text-[11px] font-black uppercase tracking-widest">找不到相符的交易</p>
+            <p className="text-blue-900/20 text-[8px] font-black mt-1 uppercase">嘗試調整搜尋關鍵字或標籤組合</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default CategoriesView;

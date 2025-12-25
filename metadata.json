@@ -1,0 +1,7 @@
+{
+  "name": "TraderLife - Smart Trading Journal",
+  "description": "A high-performance trading journal featuring a battle calendar, detailed trade logging with screenshots, and professional P&L analytics.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
