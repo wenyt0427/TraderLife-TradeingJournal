@@ -1,7 +1,6 @@
 
-const CACHE_NAME = 'traderlife-cache-v2';
+const CACHE_NAME = 'traderlife-cache-v3';
 const urlsToCache = [
-  './',
   './index.html',
   './index.tsx',
   './manifest.json',
@@ -12,7 +11,10 @@ const urlsToCache = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(urlsToCache))
+      .then((cache) => {
+        console.log('Opened cache');
+        return cache.addAll(urlsToCache);
+      })
       .then(() => self.skipWaiting())
   );
 });
@@ -32,23 +34,30 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // 針對導航請求（如刷新頁面），若 404 則回退到 index.html
+  // 針對導航請求（開啟 App 或重新整理）
   if (event.request.mode === 'navigate') {
     event.respondWith(
-      fetch(event.request).catch(() => {
-        return caches.match('./index.html');
-      })
+      fetch(event.request)
+        .then((response) => {
+          // 如果伺服器回傳 404，或是回應不正常，則從快取讀取 index.html
+          if (!response || response.status === 404 || response.type === 'error') {
+            return caches.match('./index.html');
+          }
+          return response;
+        })
+        .catch(() => {
+          // 網路斷開時的回退機制
+          return caches.match('./index.html');
+        })
     );
     return;
   }
 
+  // 針對一般資源請求
   event.respondWith(
     caches.match(event.request)
       .then((response) => {
-        return response || fetch(event.request).then((fetchResponse) => {
-          // 可選擇性地動態快取新資源
-          return fetchResponse;
-        });
+        return response || fetch(event.request);
       })
   );
 });

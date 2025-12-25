@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -76,10 +77,15 @@
     <div id="root"></div>
     <script type="module" src="index.tsx"></script>
     <script>
+        // 強制使用相對根路徑註冊，避免 Standalone 模式下的路徑偏移
         if ('serviceWorker' in navigator) {
             window.addEventListener('load', () => {
-                navigator.serviceWorker.register('./sw.js')
-                    .then(reg => console.log('Service Worker Registered'))
+                navigator.serviceWorker.register('sw.js', { scope: './' })
+                    .then(reg => {
+                        console.log('Service Worker Registered at scope:', reg.scope);
+                        // 強制更新
+                        reg.update();
+                    })
                     .catch(err => console.log('Service Worker Registration Failed', err));
             });
         }
