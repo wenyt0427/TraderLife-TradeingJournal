@@ -1,7 +1,7 @@
 
-import React, { useState } from 'react';
-import { UserSettings } from '../types';
-import { Plus, X, Box, Target, ChevronDown, Eye, EyeOff, Clock, Calendar as CalendarIcon, Tag as TagIcon, MapPin, RefreshCcw, ShieldAlert } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { UserSettings, PnlDisplayMode, TimePrecisionMode } from '../types';
+import { Plus, X, Box, Target, HelpCircle, ChevronDown, Eye, EyeOff, Clock, Calendar as CalendarIcon, Tag as TagIcon, MapPin } from 'lucide-react';
 
 interface SettingsViewProps {
   settings: UserSettings;
@@ -47,30 +47,6 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSettings 
 
   const toggleSection = (section: string) => setExpandedSection(expandedSection === section ? null : section);
 
-  // 強制重置 App 的 Service Worker 與快取，解決 404 問題
-  const handleResetApp = async () => {
-    if (confirm('確定要執行修復嗎？這將重啟 App 並強制刷新緩存（您的交易紀錄不會消失，因為它們存在 LocalStorage）。')) {
-      try {
-        // 1. 註銷所有 Service Workers
-        if ('serviceWorker' in navigator) {
-          const registrations = await navigator.serviceWorker.getRegistrations();
-          for (let registration of registrations) {
-            await registration.unregister();
-          }
-        }
-        // 2. 刪除所有 Caches
-        const cacheNames = await caches.keys();
-        for (let name of cacheNames) {
-          await caches.delete(name);
-        }
-        // 3. 強制重新導向至首頁
-        window.location.href = window.location.origin + window.location.pathname + '?reset=' + Date.now();
-      } catch (e) {
-        window.location.reload();
-      }
-    }
-  };
-
   return (
     <div className="space-y-3 pb-24">
       <SettingSection 
@@ -101,15 +77,24 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSettings 
         </div>
       </SettingSection>
 
-      <SettingSection id="system" icon={<ShieldAlert size={18} />} title="系統修復" active={expandedSection === 'system'} toggle={() => toggleSection('system')} current="疑難排解與重置">
+      <SettingSection id="tags" icon={<TagIcon size={18} />} title="標籤管理" active={expandedSection === 'tags'} toggle={() => toggleSection('tags')} current={`${settings.frequentTags.length} 個標籤`}>
         <div className="space-y-3">
-          <p className="text-[9px] font-black text-slate-400 uppercase leading-relaxed">如果您的 App 下載後出現 404 錯誤、白屏或內容不更新，請點擊下方按鈕強制修復並重啟。</p>
-          <button 
-            onClick={handleResetApp} 
-            className="w-full flex items-center justify-center gap-2 py-4 bg-rose-500 text-white rounded-xl font-black text-[10px] uppercase tracking-widest shadow-lg shadow-rose-100 active:scale-95 transition-all"
-          >
-            <RefreshCcw size={14} /> 強制清理快取並修復
-          </button>
+          <div className="flex flex-wrap gap-1.5">{settings.frequentTags.map(tag => <span key={tag} className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 border border-slate-100 rounded-lg text-[9px] font-black text-blue-900/70">{tag}<X size={10} className="text-blue-300 hover:text-rose-500 cursor-pointer" onClick={() => removeTag(tag)} /></span>)}</div>
+          <div className="flex gap-2"><input type="text" placeholder="例如: CRT" value={newTag} onChange={e => setNewTag(e.target.value)} onKeyDown={e => e.key === 'Enter' && addTag()} className="flex-1 bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-[10px] font-black focus:outline-none" /><button onClick={addTag} className="px-4 bg-slate-900 text-white rounded-xl text-[9px] font-black uppercase tracking-widest">新增</button></div>
+        </div>
+      </SettingSection>
+
+      <SettingSection id="symbols" icon={<Box size={18} />} title="常用標的" active={expandedSection === 'symbols'} toggle={() => toggleSection('symbols')} current={`${settings.frequentSymbols.length} 個標的`}>
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-1.5">{settings.frequentSymbols.map(s => <span key={s} className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 border border-slate-100 rounded-lg text-[9px] font-black text-blue-900/70 mono">{s}<X size={10} className="text-blue-300 hover:text-rose-500 cursor-pointer" onClick={() => removeSymbol(s)} /></span>)}</div>
+          <div className="flex gap-2"><input type="text" placeholder="例如: BTCUSDT" value={newSymbol} onChange={e => setNewSymbol(e.target.value)} onKeyDown={e => e.key === 'Enter' && addSymbol()} className="flex-1 bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-[10px] font-black focus:outline-none" /><button onClick={addSymbol} className="px-4 bg-slate-900 text-white rounded-xl text-[9px] font-black uppercase tracking-widest">新增</button></div>
+        </div>
+      </SettingSection>
+
+      <SettingSection id="rr" icon={<Target size={18} />} title="常用盈虧比" active={expandedSection === 'rr'} toggle={() => toggleSection('rr')} current={`${settings.frequentRrRatios.length} 個預設`}>
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-1.5">{settings.frequentRrRatios.map(rr => <span key={rr} className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 border border-emerald-100 text-emerald-700 rounded-lg text-[9px] font-black mono">{rr}R<X size={10} className="text-emerald-300 hover:text-emerald-700 cursor-pointer" onClick={() => removeRr(rr)} /></span>)}</div>
+          <div className="flex gap-2"><input type="number" step="0.1" placeholder="例如: 2.5" value={newRr} onChange={e => setNewRr(e.target.value)} onKeyDown={e => e.key === 'Enter' && addRr()} className="flex-1 bg-slate-50 border border-slate-200 rounded-xl py-2 px-3 text-[10px] font-black focus:outline-none mono" /><button onClick={addRr} className="px-4 bg-slate-900 text-white rounded-xl text-[9px] font-black uppercase tracking-widest">新增</button></div>
         </div>
       </SettingSection>
     </div>
