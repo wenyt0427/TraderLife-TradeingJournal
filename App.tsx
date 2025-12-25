@@ -77,6 +77,19 @@ const App: React.FC = () => {
   const themeBg = appMode === 'JOURNAL' ? 'bg-blue-600' : 'bg-indigo-600';
   const themeText = appMode === 'JOURNAL' ? 'text-blue-600' : 'text-indigo-600';
 
+  // 移除 index.html 中的 pre-loader 遮罩
+  useEffect(() => {
+    // 稍微延遲移除，確保 React 的 SplashScreen 已經渲染出純白背景
+    const timeout = setTimeout(() => {
+      const overlay = document.getElementById('pre-loader-overlay');
+      if (overlay) {
+        overlay.style.opacity = '0';
+        setTimeout(() => overlay.remove(), 500);
+      }
+    }, 100);
+    return () => clearTimeout(timeout);
+  }, []);
+
   useEffect(() => {
     const storageKey = appMode === 'JOURNAL' ? 'trades_journal_v1' : 'trades_backtest_v1';
     try {
