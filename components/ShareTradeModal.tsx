@@ -351,14 +351,18 @@ const ShareTradeModal: React.FC<ShareTradeModalProps> = ({ trade, onClose, mode 
           {/* Style Selector */}
           <div className="flex gap-3 justify-center">
             {[
-              { id: 'crystal', name: '絢彩' },
-              { id: 'noir', name: '黑金' },
-              { id: 'luxury', name: '奢華' },
-              { id: 'animal', name: '動物' }
+              { id: 'crystal', name: '絢彩', icon: <Sparkles size={32} /> },
+              { id: 'noir', name: '黑金', icon: <Zap size={32} /> },
+              { id: 'luxury', name: '奢華', icon: <Award size={32} /> },
+              { id: 'animal', name: '動物', icon: <Leaf size={32} /> }
             ].map((s) => (
-              <button key={s.id} onClick={() => setSelectedStyle(s.id as SnapshotStyle)} className={`flex flex-col items-center justify-center gap-2 w-20 h-20 rounded-[2rem] transition-all border-2 ${selectedStyle === s.id ? 'bg-white border-white scale-110 shadow-[0_0_30px_rgba(255,255,255,0.2)]' : 'bg-white/5 border-white/10 text-white/40 hover:bg-white/10'}`}>
+              <button 
+                key={s.id} 
+                onClick={() => setSelectedStyle(s.id as SnapshotStyle)} 
+                className={`flex flex-col items-center justify-center gap-2 w-20 h-20 rounded-[2rem] transition-all border-2 ${selectedStyle === s.id ? 'bg-white border-white scale-110 shadow-[0_0_30px_rgba(255,255,255,0.2)]' : 'bg-white/5 border-white/10 text-white/40 hover:bg-white/10'}`}
+              >
                 <div className={selectedStyle === s.id ? 'text-slate-950' : 'text-white/60'}>
-                  <TraderLifeLogo size={32} isWhite={selectedStyle !== s.id && (s.id === 'noir' || s.id === 'crystal')} />
+                  {s.icon}
                 </div>
                 <span className={`text-[9px] font-black uppercase tracking-widest ${selectedStyle === s.id ? 'text-slate-950' : 'text-white/30'}`}>{s.name}</span>
               </button>
