@@ -50,17 +50,24 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSettings 
   // 強制重置 App 的 Service Worker 與快取，解決 404 問題
   const handleResetApp = async () => {
     if (confirm('確定要執行修復嗎？這將重啟 App 並強制刷新緩存（您的交易紀錄不會消失，因為它們存在 LocalStorage）。')) {
-      if ('serviceWorker' in navigator) {
-        const registrations = await navigator.serviceWorker.getRegistrations();
-        for (let registration of registrations) {
-          await registration.unregister();
+      try {
+        // 1. 註銷所有 Service Workers
+        if ('serviceWorker' in navigator) {
+          const registrations = await navigator.serviceWorker.getRegistrations();
+          for (let registration of registrations) {
+            await registration.unregister();
+          }
         }
+        // 2. 刪除所有 Caches
+        const cacheNames = await caches.keys();
+        for (let name of cacheNames) {
+          await caches.delete(name);
+        }
+        // 3. 強制重新導向至首頁
+        window.location.href = window.location.origin + window.location.pathname + '?reset=' + Date.now();
+      } catch (e) {
+        window.location.reload();
       }
-      const cacheNames = await caches.keys();
-      for (let name of cacheNames) {
-        await caches.delete(name);
-      }
-      window.location.reload();
     }
   };
 
@@ -96,12 +103,12 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSettings 
 
       <SettingSection id="system" icon={<ShieldAlert size={18} />} title="系統修復" active={expandedSection === 'system'} toggle={() => toggleSection('system')} current="疑難排解與重置">
         <div className="space-y-3">
-          <p className="text-[9px] font-black text-slate-400 uppercase leading-relaxed">如果您的 App 下載後出現 404 錯誤或內容不更新，請點擊下方按鈕強制修復。</p>
+          <p className="text-[9px] font-black text-slate-400 uppercase leading-relaxed">如果您的 App 下載後出現 404 錯誤、白屏或內容不更新，請點擊下方按鈕強制修復並重啟。</p>
           <button 
             onClick={handleResetApp} 
             className="w-full flex items-center justify-center gap-2 py-4 bg-rose-500 text-white rounded-xl font-black text-[10px] uppercase tracking-widest shadow-lg shadow-rose-100 active:scale-95 transition-all"
           >
-            <RefreshCcw size={14} /> 強制修復並重新啟動
+            <RefreshCcw size={14} /> 強制清理快取並修復
           </button>
         </div>
       </SettingSection>

@@ -1,5 +1,5 @@
 
-const CACHE_NAME = 'traderlife-cache-v4';
+const CACHE_NAME = 'traderlife-cache-v5';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -19,7 +19,7 @@ self.addEventListener('install', (event) => {
   self.skipWaiting();
 });
 
-// 激活時清理舊快取
+// 激活時清理舊快取，確保新版本生效
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((cacheNames) => {
@@ -36,33 +36,33 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// 攔截請求
+// 攔截請求：採用「網路優先，失敗則回退到快取/index.html」的策略
 self.addEventListener('fetch', (event) => {
-  // 針對導航請求 (Navigate) 特別處理，解決 SPA 刷新 404
-  if (event.request.mode === 'navigate') {
+  // 針對頁面導航請求 (例如：重新整理或從主螢幕點開)
+  if (event.request.mode === 'navigate' || (event.request.method === 'GET' && event.request.headers.get('accept').includes('text/html'))) {
     event.respondWith(
-      (async () => {
-        try {
-          // 先嘗試網路請求
-          const networkResponse = await fetch(event.request);
-          if (networkResponse.ok) return networkResponse;
-          throw new Error('Network returned 404 or other error');
-        } catch (error) {
-          // 網路失敗或 404，返回快取的 index.html
-          const cache = await caches.open(CACHE_NAME);
-          const cachedResponse = await cache.match('./index.html') || await cache.match('index.html');
-          return cachedResponse || new Response('App Offline and no cache found.', { status: 404 });
-        }
-      })()
+      fetch(event.request).catch(() => {
+        // 如果網路不通，返回快取中的 index.html
+        return caches.match('./index.html') || caches.match('index.html');
+      })
     );
     return;
   }
 
-  // 一般資源採用 Cache-first 策略
+  // 一般資源：採用「快取優先，失敗則嘗試網路」
   event.respondWith(
     caches.match(event.request).then((response) => {
-      return response || fetch(event.request).catch(() => {
-        // 如果是圖片請求失敗，可以返回一個預設占位圖
+      return response || fetch(event.request).then((networkResponse) => {
+        // 動態快取成功請求的資源（例如：esm.sh 的模組）
+        if (networkResponse && networkResponse.status === 200) {
+          const responseToCache = networkResponse.clone();
+          caches.open(CACHE_NAME).then((cache) => {
+            cache.put(event.request, responseToCache);
+          });
+        }
+        return networkResponse;
+      }).catch(() => {
+        // 如果是圖片請求失敗，返回預設 Logo
         if (event.request.destination === 'image') {
           return caches.match('https://raw.githubusercontent.com/wenyt0427/wennnn/main/Gemini_Generated_Image_dl62h6dl62h6dl62%20(1)%20(1)%20(2).png');
         }
