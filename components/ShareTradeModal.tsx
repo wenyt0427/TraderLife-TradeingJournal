@@ -6,7 +6,7 @@
  */
 
 import React, { useRef, useState, useCallback } from 'react';
-import { X, Download, Eye, Sparkles, CheckCircle2, Zap, Layers, PenTool, Award, ShieldCheck, Cpu, Target, Radar, Globe, Fingerprint, Activity, BarChart2, Leaf, Trees, Cloud, Star } from 'lucide-react';
+import { X, Download, Eye, Sparkles, CheckCircle2, Zap, Layers, PenTool, Award, ShieldCheck, Cpu, Target, Radar, Globe, Fingerprint, Activity, BarChart2, Leaf, Trees, Cloud, Star, MessageCircle, Instagram, Share2 } from 'lucide-react';
 import { Trade, AppMode } from '../types';
 import { toPng } from 'html-to-image';
 import TraderLifeLogo from './Logo';
@@ -23,20 +23,13 @@ type SnapshotStyle = 'crystal' | 'noir' | 'luxury' | 'animal';
 
 const AnimalCrossingDecoration: React.FC = () => (
   <div className="absolute inset-0 pointer-events-none overflow-hidden">
-    {/* 草地幾何底紋 */}
     <div className="absolute inset-0 opacity-[0.05]" style={{ 
       backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M30 0l30 30-30 30-30-30z' fill='%232d5a27'/%3E%3C/svg%3E")`,
       backgroundSize: '40px 40px'
     }}></div>
-    
-    {/* 漂浮雲朵 */}
     <div className="absolute top-12 left-10 text-white/40"><Cloud size={40} fill="currentColor" /></div>
     <div className="absolute top-32 -right-4 text-white/30"><Cloud size={60} fill="currentColor" /></div>
-    
-    {/* 裝飾性光暈 */}
     <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[120%] h-[80%] bg-white/20 blur-[100px] rounded-full"></div>
-    
-    {/* 散落的葉子 */}
     <div className="absolute bottom-20 left-12 text-green-800/20 rotate-12"><Leaf size={24} fill="currentColor" /></div>
     <div className="absolute top-40 right-16 text-green-800/15 -rotate-45"><Leaf size={16} fill="currentColor" /></div>
   </div>
@@ -72,11 +65,6 @@ const ProfessionalCandleChart: React.FC<{ color: string; opacity: number; classN
           </g>
         );
       })}
-      <g opacity="0.2">
-        {[...Array(20)].map((_, i) => (
-          <rect key={i} x={i * 20} y={580 - Math.random() * 40} width="12" height="40" fill={color} rx="1" />
-        ))}
-      </g>
     </svg>
   );
 };
@@ -85,15 +73,22 @@ const ShareTradeModal: React.FC<ShareTradeModalProps> = ({ trade, onClose, mode 
   const cardRef = useRef<HTMLDivElement>(null);
   const [selectedStyle, setSelectedStyle] = useState<SnapshotStyle>('crystal');
   const [isPrivacyMode, setIsPrivacyMode] = useState(false);
-  const [isDownloading, setIsDownloading] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
 
   const isWin = trade.pnl > 0;
   const mainColor = isWin ? '#10b981' : '#f43f5e';
 
+  // Helper to convert dataUrl to File
+  const dataUrlToFile = async (dataUrl: string, fileName: string): Promise<File> => {
+    const res = await fetch(dataUrl);
+    const blob = await res.blob();
+    return new File([blob], fileName, { type: 'image/png' });
+  };
+
   const handleDownload = useCallback(() => {
     if (cardRef.current === null) return;
-    setIsDownloading(true);
+    setIsProcessing(true);
     setTimeout(() => {
       toPng(cardRef.current!, { cacheBust: true, pixelRatio: 4, backgroundColor: selectedStyle === 'noir' ? '#020617' : selectedStyle === 'animal' ? '#aed581' : '#ffffff' })
         .then((dataUrl) => {
@@ -101,13 +96,49 @@ const ShareTradeModal: React.FC<ShareTradeModalProps> = ({ trade, onClose, mode 
           link.download = `TraderLife-${trade.symbol}.png`;
           link.href = dataUrl;
           link.click();
-          setIsDownloading(false);
+          setIsProcessing(false);
           setShowSuccess(true);
           setTimeout(() => setShowSuccess(false), 3000);
         })
-        .catch(() => setIsDownloading(false));
+        .catch(() => setIsProcessing(false));
     }, 200);
   }, [trade, selectedStyle]);
+
+  const handleSocialShare = async (platform: 'line' | 'instagram' | 'native') => {
+    if (cardRef.current === null) return;
+    setIsProcessing(true);
+    
+    try {
+      const dataUrl = await toPng(cardRef.current!, { 
+        cacheBust: true, 
+        pixelRatio: 4, 
+        backgroundColor: selectedStyle === 'noir' ? '#020617' : selectedStyle === 'animal' ? '#aed581' : '#ffffff' 
+      });
+      
+      const file = await dataUrlToFile(dataUrl, `TraderLife-${trade.symbol}.png`);
+      const shareData = {
+        files: [file],
+        title: `TraderLife - ${trade.symbol}`,
+        text: `看看我在 ${trade.symbol} 的交易成果！ #${trade.side} #Trading`,
+      };
+
+      if (navigator.canShare && navigator.canShare(shareData)) {
+        await navigator.share(shareData);
+      } else {
+        // Fallback for LINE text sharing if File sharing is not supported
+        if (platform === 'line') {
+          window.open(`https://line.me/R/msg/text/?Check out my ${trade.symbol} trade on TraderLife!`, '_blank');
+        } else {
+          alert("瀏覽器不支援直接分享檔案，請下載圖片後手動上傳。");
+          handleDownload();
+        }
+      }
+    } catch (error) {
+      console.error("Share failed", error);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
 
   const renderCrystal = () => {
     const gradientColors = isWin ? 'from-emerald-400 via-cyan-400 to-blue-500' : 'from-rose-500 via-orange-400 to-amber-500';
@@ -124,9 +155,7 @@ const ShareTradeModal: React.FC<ShareTradeModalProps> = ({ trade, onClose, mode 
               </div>
               <h1 className="text-4xl font-black text-slate-900 tracking-tighter uppercase leading-none">{trade.symbol}</h1>
             </div>
-            <div className="flex flex-col items-end gap-2">
-               <div className="px-3 py-1 rounded-lg bg-slate-950 text-white text-[9px] font-black tracking-widest uppercase">{trade.side}</div>
-            </div>
+            <div className="px-3 py-1 rounded-lg bg-slate-950 text-white text-[9px] font-black tracking-widest uppercase">{trade.side}</div>
           </div>
           <div className="relative my-4">
             <div className="absolute -inset-1.5 bg-white/10 blur-xl rounded-[2.5rem]"></div>
@@ -152,10 +181,7 @@ const ShareTradeModal: React.FC<ShareTradeModalProps> = ({ trade, onClose, mode 
           </div>
           <div className="flex items-center justify-between border-t border-slate-200/60 pt-6">
             <div className="flex items-center gap-3">
-              <div className="w-12 h-12 flex items-center justify-center">
-                {/* 絢彩模式：將 Logo 改為黑色 (isWhite={false}) 以在淺色背景下看得更清楚 */}
-                <TraderLifeLogo size={40} isWhite={false} />
-              </div>
+              <TraderLifeLogo size={40} isWhite={false} />
               <div className="flex flex-col">
                 <span className="text-slate-900 text-sm font-black tracking-tighter uppercase leading-none">TraderLife <span className={isWin ? 'text-emerald-600' : 'text-rose-600'}>PRO</span></span>
                 <span className="text-slate-700 text-[7px] font-black uppercase tracking-[0.3em] mt-1 italic leading-none">Quantum Pulse Engine</span>
@@ -168,8 +194,7 @@ const ShareTradeModal: React.FC<ShareTradeModalProps> = ({ trade, onClose, mode 
     );
   };
 
-  const renderNoir = () => {
-    return (
+  const renderNoir = () => (
       <div className="relative flex-1 p-0 flex flex-col bg-[#020617] h-full overflow-hidden">
         <div className="absolute inset-0 opacity-10 pointer-events-none" style={{ backgroundImage: `radial-gradient(circle at 2px 2px, #334155 1px, transparent 0)`, backgroundSize: '32px 32px' }}></div>
         <ProfessionalCandleChart color={mainColor} opacity={0.15} className="noir-chart" blur="1px" />
@@ -177,10 +202,7 @@ const ShareTradeModal: React.FC<ShareTradeModalProps> = ({ trade, onClose, mode 
         <div className="relative z-10 flex-1 flex flex-col p-8 justify-between">
           <div className="flex justify-between items-start">
             <div className="flex items-center gap-4">
-              <div className="w-12 h-12 flex items-center justify-center">
-                 {/* 黑金模式：移除邊框與深色容器背景，讓 Logo 直接漂浮 (保持白色) */}
-                 <TraderLifeLogo size={36} isWhite={true} />
-              </div>
+              <TraderLifeLogo size={36} isWhite={true} />
               <div>
                 <h1 className="text-3xl font-black text-white tracking-[0.1em] uppercase mono leading-none">{trade.symbol}</h1>
                 <div className="flex items-center gap-2 mt-2">
@@ -207,11 +229,9 @@ const ShareTradeModal: React.FC<ShareTradeModalProps> = ({ trade, onClose, mode 
           </div>
         </div>
       </div>
-    );
-  };
+  );
 
-  const renderLuxury = () => {
-    return (
+  const renderLuxury = () => (
       <div className="relative flex-1 p-8 flex flex-col bg-[#fdfcf9] h-full overflow-hidden">
         <div className="absolute inset-4 border border-[#d4d0c8] pointer-events-none"></div>
         <ProfessionalCandleChart color="#8c8479" opacity={0.08} className="luxury-chart" />
@@ -245,16 +265,12 @@ const ShareTradeModal: React.FC<ShareTradeModalProps> = ({ trade, onClose, mode 
           </div>
         </div>
       </div>
-    );
-  };
+  );
 
-  const renderAnimal = () => {
-    return (
+  const renderAnimal = () => (
       <div className="relative flex-1 p-0 flex flex-col bg-[#86b666] h-full overflow-hidden">
         <AnimalCrossingDecoration />
-        
         <div className="relative z-10 flex-1 flex flex-col p-8 justify-between">
-          {/* Top Bar - Character Info Style */}
           <div className="flex justify-between items-center">
             <div className="bg-[#fef9e7] pl-2 pr-6 py-2 rounded-full border-[3px] border-[#8d6e63] shadow-lg flex items-center gap-3">
               <div className="w-10 h-10 rounded-full bg-[#fbc02d] border-2 border-[#f57f17] flex items-center justify-center shadow-inner overflow-hidden">
@@ -265,30 +281,23 @@ const ShareTradeModal: React.FC<ShareTradeModalProps> = ({ trade, onClose, mode 
                 <span className="text-[8px] font-black text-[#8d6e63] uppercase tracking-widest">Trader Record</span>
               </div>
             </div>
-            
             <div className={`w-14 h-14 rounded-2xl rotate-12 flex items-center justify-center border-[3px] border-[#5d4037] shadow-lg ${isWin ? 'bg-[#ffeb3b]' : 'bg-[#ef5350]'}`}>
                <span className={`text-[10px] font-black ${isWin ? 'text-[#5d4037]' : 'text-white'} -rotate-12`}>{trade.side}</span>
             </div>
           </div>
-
-          {/* Main Content - Speech Bubble Style */}
           <div className="relative flex flex-col items-center my-6">
             <div className="bg-[#fef9e7] w-full p-8 rounded-[3rem] border-[4px] border-[#8d6e63] shadow-[0_8px_0_rgba(93,64,55,0.2)] relative">
-              {/* Little speech bubble tail */}
               <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 w-8 h-8 bg-[#fef9e7] border-r-[4px] border-b-[4px] border-[#8d6e63] rotate-45"></div>
-              
               <div className="flex flex-col items-center">
                 <div className="flex items-center gap-2 mb-2">
                   <Star size={14} fill="#fbc02d" className="text-[#fbc02d]" />
                   <span className="text-[#8d6e63] text-[10px] font-black uppercase tracking-[0.2em]">Today's Achievement</span>
                   <Star size={14} fill="#fbc02d" className="text-[#fbc02d]" />
                 </div>
-                
                 <div className={`text-6xl font-black tracking-tighter leading-none my-4 flex items-center gap-3 ${isWin ? 'text-[#43a047]' : 'text-[#e53935]'}`}>
                   {isPrivacyMode ? '??????' : `${isWin ? '+' : ''}${trade.pnl.toLocaleString()}`}
                   <div className="w-8 h-8 rounded-full bg-[#fbc02d] border-2 border-[#f57f17] flex items-center justify-center text-[#f57f17] font-black text-xs shadow-sm italic">B</div>
                 </div>
-                
                 <div className="w-full flex gap-3 mt-6">
                    <div className="flex-1 bg-[#fffde7] p-3 rounded-2xl border-2 border-[#8d6e63]/20 flex flex-col items-center">
                       <span className="text-[8px] font-black text-[#8d6e63] mb-1">EFFICIENCY</span>
@@ -302,8 +311,6 @@ const ShareTradeModal: React.FC<ShareTradeModalProps> = ({ trade, onClose, mode 
               </div>
             </div>
           </div>
-
-          {/* Bottom - Badge Style */}
           <div className="flex justify-between items-end">
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 bg-[#8d6e63] rounded-2xl flex items-center justify-center shadow-lg transform -rotate-3 border-2 border-white">
@@ -314,19 +321,13 @@ const ShareTradeModal: React.FC<ShareTradeModalProps> = ({ trade, onClose, mode 
                  <p className="text-[#fff9c4] text-[8px] font-bold tracking-[0.3em] uppercase mt-1">Nook's Approved</p>
               </div>
             </div>
-            
-            <div className="relative group">
-               <div className="absolute inset-0 bg-[#fbc02d] blur-md opacity-50 group-hover:opacity-100 transition-opacity"></div>
-               <div className="relative px-4 py-2 bg-[#fef9e7] border-2 border-[#8d6e63] rounded-xl flex flex-col items-center shadow-sm">
-                  <span className="text-[#8d6e63] text-[7px] font-black uppercase mb-0.5">Approved On</span>
-                  <span className="text-[#5d4037] text-[10px] font-black mono">{new Date(trade.date).toLocaleDateString()}</span>
-               </div>
+            <div className="relative px-4 py-2 bg-[#fef9e7] border-2 border-[#8d6e63] rounded-xl flex flex-col items-center shadow-sm">
+              <span className="text-[#8d6e63] text-[10px] font-black mono">{new Date(trade.date).toLocaleDateString()}</span>
             </div>
           </div>
         </div>
       </div>
-    );
-  };
+  );
 
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/95 backdrop-blur-3xl animate-in fade-in duration-500 overflow-y-auto py-8">
@@ -345,30 +346,60 @@ const ShareTradeModal: React.FC<ShareTradeModalProps> = ({ trade, onClose, mode 
             </div>
           )}
         </div>
-        <div className="w-full max-w-[450px] space-y-6">
+
+        <div className="w-full max-w-[450px] space-y-4">
+          {/* Style Selector */}
           <div className="flex gap-3 justify-center">
             {[
-              { id: 'crystal', name: '絢彩', icon: <TraderLifeLogo size={32} isWhite={selectedStyle !== 'crystal'} /> },
-              { id: 'noir', name: '黑金', icon: <TraderLifeLogo size={32} isWhite={selectedStyle !== 'noir'} /> },
-              { id: 'luxury', name: '奢華', icon: <TraderLifeLogo size={32} isWhite={selectedStyle !== 'luxury'} /> },
-              { id: 'animal', name: '動物', icon: <TraderLifeLogo size={32} isWhite={selectedStyle !== 'animal'} /> }
+              { id: 'crystal', name: '絢彩' },
+              { id: 'noir', name: '黑金' },
+              { id: 'luxury', name: '奢華' },
+              { id: 'animal', name: '動物' }
             ].map((s) => (
               <button key={s.id} onClick={() => setSelectedStyle(s.id as SnapshotStyle)} className={`flex flex-col items-center justify-center gap-2 w-20 h-20 rounded-[2rem] transition-all border-2 ${selectedStyle === s.id ? 'bg-white border-white scale-110 shadow-[0_0_30px_rgba(255,255,255,0.2)]' : 'bg-white/5 border-white/10 text-white/40 hover:bg-white/10'}`}>
-                <div className={selectedStyle === s.id ? (s.id === 'animal' ? 'text-[#4caf50]' : 'text-slate-950') : 'text-white/60'}>
-                  {/* 選中狀態下顯示黑色以保持對比，未選中狀態下視情況顯示白色圖標 */}
-                  <TraderLifeLogo size={32} isWhite={selectedStyle !== s.id && (s.id === 'noir')} />
+                <div className={selectedStyle === s.id ? 'text-slate-950' : 'text-white/60'}>
+                  <TraderLifeLogo size={32} isWhite={selectedStyle !== s.id && (s.id === 'noir' || s.id === 'crystal')} />
                 </div>
                 <span className={`text-[9px] font-black uppercase tracking-widest ${selectedStyle === s.id ? 'text-slate-950' : 'text-white/30'}`}>{s.name}</span>
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-3">
-            <button onClick={() => setIsPrivacyMode(!isPrivacyMode)} className={`flex-1 flex items-center justify-center gap-3 py-4 rounded-3xl border transition-all ${isPrivacyMode ? 'bg-blue-600 border-blue-600 text-white shadow-[0_0_20px_rgba(37,99,235,0.4)]' : 'bg-white/5 border-white/10 text-white/50'}`}>
-              <ShieldCheck size={16} /><span className="text-[10px] font-black uppercase tracking-widest">Privacy</span>
-            </button>
-            <button onClick={handleDownload} disabled={isDownloading} className="flex-[2] flex items-center justify-center gap-3 py-4 rounded-3xl bg-white text-slate-950 font-black text-[10px] uppercase tracking-[0.2em] transition-all hover:bg-emerald-400 active:scale-95 disabled:opacity-50">
-              {isDownloading ? <div className="w-4 h-4 border-2 border-slate-900/20 border-t-slate-900 rounded-full animate-spin"></div> : <><Download size={16} strokeWidth={3} />Export 4K PNG</>}
-            </button>
+
+          {/* Share Actions Area */}
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 px-1">
+              <div className="h-px flex-1 bg-white/10"></div>
+              <span className="text-[8px] font-black text-white/20 uppercase tracking-[0.3em]">Quick Share</span>
+              <div className="h-px flex-1 bg-white/10"></div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <button 
+                onClick={() => handleSocialShare('line')}
+                className="flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-[#06C755] hover:bg-[#05a647] text-white font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 shadow-lg shadow-[#06C755]/20"
+              >
+                <MessageCircle size={16} fill="white" /> LINE
+              </button>
+              <button 
+                onClick={() => handleSocialShare('instagram')}
+                className="flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-gradient-to-tr from-[#f9ce34] via-[#ee2a7b] to-[#6228d7] text-white font-black text-[10px] uppercase tracking-widest transition-all active:scale-95 shadow-lg shadow-purple-500/20"
+              >
+                <Instagram size={16} /> Instagram
+              </button>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <button onClick={() => setIsPrivacyMode(!isPrivacyMode)} className={`flex-1 flex items-center justify-center gap-3 py-4 rounded-3xl border transition-all ${isPrivacyMode ? 'bg-blue-600 border-blue-600 text-white shadow-[0_0_20px_rgba(37,99,235,0.4)]' : 'bg-white/5 border-white/10 text-white/50'}`}>
+                <ShieldCheck size={16} /><span className="text-[10px] font-black uppercase tracking-widest">Privacy</span>
+              </button>
+              <button 
+                onClick={handleDownload} 
+                disabled={isProcessing} 
+                className="flex-[2] flex items-center justify-center gap-3 py-4 rounded-3xl bg-white text-slate-950 font-black text-[10px] uppercase tracking-[0.2em] transition-all hover:bg-emerald-400 active:scale-95 disabled:opacity-50"
+              >
+                {isProcessing ? <div className="w-4 h-4 border-2 border-slate-900/20 border-t-slate-900 rounded-full animate-spin"></div> : <><Download size={16} strokeWidth={3} />Export 4K PNG</>}
+              </button>
+            </div>
           </div>
         </div>
       </div>
