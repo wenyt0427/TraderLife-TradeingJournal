@@ -1,3 +1,4 @@
+
 /**
  * [CORE APPLICATION LOGIC]
  */
@@ -12,6 +13,7 @@ import SettingsView from './components/SettingsView';
 import CategoriesView from './components/CategoriesView';
 import MonthSummary from './components/MonthSummary';
 import TraderLifeLogo from './components/Logo';
+import SplashScreen from './components/SplashScreen';
 import { Trade, ViewType, UserSettings, AppMode } from './types';
 
 const generateId = () => {
@@ -47,19 +49,6 @@ const INITIAL_EXAMPLES: Trade[] = [
     images: [],
     notes: '以太幣在波段高點出現 SFP (Swing Failure Pattern)，但後續買盤力道強勁直接突破，觸及硬止損。交易計劃執行正確，雖然虧損但保護了本金。',
     tags: ['Fakeout', 'CRT', 'Engulfing']
-  },
-  {
-    id: 'example-3',
-    date: new Date(new Date().setDate(new Date().getDate() - 3)).toISOString(),
-    symbol: 'XAUUSD',
-    side: 'LONG',
-    strategy: 'ICT Silver Bullet',
-    session: '美盤 (NY)',
-    pnl: 2850,
-    rrRatio: 4.5,
-    images: [],
-    notes: '黃金在美盤開盤後回填 FVG (Fair Value Gap)，符合 Silver Bullet 設置。進場後出現強勁擴張，最終在關鍵阻力位止盈離場。',
-    tags: ['Gxt Model', 'CRT', 'Breakout']
   }
 ];
 
@@ -68,6 +57,7 @@ const App: React.FC = () => {
   const [activeView, setActiveView] = useState<ViewType>('CALENDAR');
   const [trades, setTrades] = useState<Trade[]>([]);
   const [isPrivacyActive, setIsPrivacyActive] = useState(false);
+  const [showSplash, setShowSplash] = useState(true);
   
   const [settings, setSettings] = useState<UserSettings>({
     frequentSymbols: ['BTCUSDT', 'XAUUSD', 'ETHUSDT', 'EURUSD'],
@@ -139,6 +129,8 @@ const App: React.FC = () => {
 
   return (
     <div className={`min-h-screen bg-[#f8fafc] text-slate-800 selection:bg-${themeColor}-100 font-sans flex flex-col transition-all duration-500`}>
+      {showSplash && <SplashScreen onFinish={() => setShowSplash(false)} />}
+      
       <header className="fixed top-0 left-0 right-0 z-40 bg-white/70 backdrop-blur-xl border-b border-slate-200/50">
         <div className="max-w-7xl mx-auto px-6 h-14 flex items-center justify-between">
           <div className="flex items-center gap-3">
