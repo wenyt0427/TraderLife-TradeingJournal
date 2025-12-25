@@ -1,4 +1,3 @@
-
 import React, { useMemo } from 'react';
 import { Trade, MonthStats } from '../types';
 import { TrendingUp, Target, Percent, BarChart3, Activity } from 'lucide-react';
@@ -94,7 +93,7 @@ const SummaryCard: React.FC<{
   <div className={`glass-card rounded-2xl p-3 flex flex-col gap-1 shadow-sm border border-white/50 ${className}`}>
     <div className="flex items-center gap-2">
       <div className={`p-1.5 rounded-lg ${bgColor} ${color}`}>{icon}</div>
-      <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">{label}</span>
+      <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest">{label}</span>
     </div>
     <div className={`text-base font-black mono leading-none mt-1 ${color}`}>{value}</div>
   </div>

@@ -1,7 +1,6 @@
-
 import React, { useState, useMemo } from 'react';
 import { Trade } from '../types';
-import { Tag as TagIcon, Search, Filter, Hash, ChevronRight, TrendingUp, TrendingDown, Image as ImageIcon } from 'lucide-react';
+import { Tag as TagIcon, Search, Filter, Hash, ChevronRight, TrendingUp, TrendingDown, Image as ImageIcon, ChevronDown } from 'lucide-react';
 
 interface CategoriesViewProps {
   trades: Trade[];
@@ -9,6 +8,7 @@ interface CategoriesViewProps {
 }
 
 const CategoriesView: React.FC<CategoriesViewProps> = ({ trades, onSelectTrade }) => {
+  const [isFilterExpanded, setIsFilterExpanded] = useState(false);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -44,55 +44,77 @@ const CategoriesView: React.FC<CategoriesViewProps> = ({ trades, onSelectTrade }
 
   return (
     <div className="space-y-4 pb-24 animate-in fade-in duration-500">
-      {/* 頂部搜尋與統計 */}
-      <div className="glass-card rounded-[1.5rem] p-4 shadow-xl shadow-slate-200/50">
-        <div className="relative mb-4">
-          <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-blue-900/40" size={14} />
-          <input 
-            type="text" 
-            placeholder="搜尋交易標的或策略..." 
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-slate-50 border border-slate-100 rounded-xl py-2.5 pl-11 pr-4 text-[11px] font-black text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all"
-          />
-        </div>
-
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between px-1">
-            <h3 className="text-[9px] font-black text-slate-900 uppercase tracking-widest flex items-center gap-1.5">
-              <TagIcon size={11} className="text-blue-500" /> 策略標籤雲
-            </h3>
-            {selectedTags.length > 0 && (
-              <button 
-                onClick={() => setSelectedTags([])}
-                className="text-[8px] font-black text-blue-500 uppercase hover:underline"
-              >
-                清除全部 ({selectedTags.length})
-              </button>
-            )}
+      {/* 頂部搜尋與標籤雲 - 可折疊式 */}
+      <div className="glass-card rounded-[1.5rem] shadow-xl shadow-slate-200/50 overflow-hidden border border-slate-100">
+        <button 
+          onClick={() => setIsFilterExpanded(!isFilterExpanded)}
+          className="w-full flex items-center justify-between p-4 hover:bg-slate-50/50 transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-blue-50 rounded-xl text-blue-500">
+              <Search size={16} />
+            </div>
+            <div className="text-left">
+              <span className="text-sm font-black text-slate-900 tracking-tight block">搜尋與篩選 (SEARCH & FILTER)</span>
+              <span className="text-[9px] font-black text-blue-900/70 uppercase tracking-widest">
+                {selectedTags.length > 0 ? `${selectedTags.length} 個標籤已選` : '輸入關鍵字或選擇標籤'}
+              </span>
+            </div>
           </div>
+          <ChevronDown size={18} className={`text-blue-900/50 transition-transform duration-300 ${isFilterExpanded ? 'rotate-180' : ''}`} />
+        </button>
+
+        <div className={`transition-all duration-300 ease-in-out ${isFilterExpanded ? 'max-h-[800px] opacity-100 p-4 pt-0' : 'max-h-0 opacity-0 pointer-events-none'}`}>
+          <div className="h-px bg-slate-50 mb-4 w-full"></div>
           
-          <div className="flex flex-wrap gap-1.5">
-            {tagData.length > 0 ? tagData.map(({ tag, count }) => (
-              <button
-                key={tag}
-                onClick={() => toggleTag(tag)}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[9px] font-black transition-all border ${
-                  selectedTags.includes(tag) 
-                  ? 'bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-100' 
-                  : 'bg-white border-slate-100 text-blue-900/50 hover:border-blue-200'
-                }`}
-              >
-                <span>#{tag}</span>
-                <span className={`px-1.5 py-0.5 rounded-md text-[7px] font-black ${
-                  selectedTags.includes(tag) ? 'bg-white/20 text-white' : 'bg-slate-100 text-blue-900/40'
-                }`}>
-                  {count}
-                </span>
-              </button>
-            )) : (
-              <p className="text-[9px] font-black text-blue-900/20 uppercase tracking-widest py-1">目前尚無標籤紀錄</p>
-            )}
+          <div className="relative mb-5">
+            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-blue-900/70" size={14} />
+            <input 
+              type="text" 
+              placeholder="搜尋交易標的或策略..." 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full bg-slate-50 border border-slate-100 rounded-xl py-2.5 pl-11 pr-4 text-[11px] font-black text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all"
+            />
+          </div>
+
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between px-1">
+              <h3 className="text-[9px] font-black text-slate-900 uppercase tracking-widest flex items-center gap-1.5">
+                <TagIcon size={11} className="text-blue-500" /> 策略標籤雲
+              </h3>
+              {selectedTags.length > 0 && (
+                <button 
+                  onClick={() => setSelectedTags([])}
+                  className="text-[8px] font-black text-blue-500 uppercase hover:underline"
+                >
+                  清除全部 ({selectedTags.length})
+                </button>
+              )}
+            </div>
+            
+            <div className="flex flex-wrap gap-1.5">
+              {tagData.length > 0 ? tagData.map(({ tag, count }) => (
+                <button
+                  key={tag}
+                  onClick={() => toggleTag(tag)}
+                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[9px] font-black transition-all border ${
+                    selectedTags.includes(tag) 
+                    ? 'bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-100' 
+                    : 'bg-white border-slate-100 text-blue-900/80 hover:border-blue-200'
+                  }`}
+                >
+                  <span>#{tag}</span>
+                  <span className={`px-1.5 py-0.5 rounded-md text-[7px] font-black ${
+                    selectedTags.includes(tag) ? 'bg-white/20 text-white' : 'bg-slate-100 text-blue-900/60'
+                  }`}>
+                    {count}
+                  </span>
+                </button>
+              )) : (
+                <p className="text-[9px] font-black text-blue-900/50 uppercase tracking-widest py-1">目前尚無標籤紀錄</p>
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -101,7 +123,7 @@ const CategoriesView: React.FC<CategoriesViewProps> = ({ trades, onSelectTrade }
       <div className="space-y-3">
         <div className="flex items-center justify-between px-2">
           <div className="flex items-center gap-2">
-            <Filter size={12} className="text-blue-900/40" />
+            <Filter size={12} className="text-blue-900/70" />
             <span className="text-[10px] font-black text-slate-900 uppercase tracking-wider">
               符合條件的交易 ({filteredTrades.length})
             </span>
@@ -133,9 +155,9 @@ const CategoriesView: React.FC<CategoriesViewProps> = ({ trades, onSelectTrade }
                         {trade.side}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1.5 text-blue-900/60 text-[9px] font-black uppercase tracking-tight">
+                    <div className="flex items-center gap-1.5 text-blue-900/80 text-[9px] font-black uppercase tracking-tight">
                       <span className="font-bold">{new Date(trade.date).toLocaleDateString()}</span>
-                      <span className="text-slate-200">•</span>
+                      <span className="text-slate-300">•</span>
                       <span>{trade.session || 'Default Session'}</span>
                     </div>
                   </div>
@@ -146,7 +168,7 @@ const CategoriesView: React.FC<CategoriesViewProps> = ({ trades, onSelectTrade }
                     }`}>
                       {trade.pnl >= 0 ? '+' : ''}${Math.abs(trade.pnl).toLocaleString()}
                     </div>
-                    <div className="text-blue-900/30 text-[8px] font-black mono uppercase">
+                    <div className="text-blue-900/60 text-[8px] font-black mono uppercase">
                       {trade.rrRatio}R Ratio
                     </div>
                   </div>
@@ -159,7 +181,7 @@ const CategoriesView: React.FC<CategoriesViewProps> = ({ trades, onSelectTrade }
                       className={`px-1.5 py-0.5 rounded-md text-[7px] font-black uppercase ${
                         selectedTags.includes(tag) 
                         ? 'bg-blue-600 text-white' 
-                        : 'bg-slate-50 text-blue-900/40'
+                        : 'bg-slate-50 text-blue-900/70'
                       }`}
                     >
                       #{tag}
@@ -180,9 +202,9 @@ const CategoriesView: React.FC<CategoriesViewProps> = ({ trades, onSelectTrade }
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center py-12 bg-slate-50 rounded-[2rem] border border-dashed border-slate-200">
-            <Hash size={32} className="text-blue-900/10 mb-2" />
-            <p className="text-blue-900/40 text-[11px] font-black uppercase tracking-widest">找不到相符的交易</p>
-            <p className="text-blue-900/20 text-[8px] font-black mt-1 uppercase">嘗試調整搜尋關鍵字或標籤組合</p>
+            <Hash size={32} className="text-blue-900/40 mb-2" />
+            <p className="text-blue-900/60 text-[11px] font-black uppercase tracking-widest">找不到相符的交易</p>
+            <p className="text-blue-900/40 text-[8px] font-black mt-1 uppercase">嘗試調整搜尋關鍵字或標籤組合</p>
           </div>
         )}
       </div>

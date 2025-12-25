@@ -1,4 +1,3 @@
-
 /**
  * [CRITICAL COMPONENT - DO NOT MODIFY IMAGE DISPLAY LOGIC WITHOUT PERMISSION]
  * 重要備註：未經使用者允許，禁止擅自更改此檔案中的圖片顯示方式、預覽容器大小、
@@ -95,7 +94,7 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center gap-2">
                 <Zap size={14} className="text-blue-500" />
-                <span className="text-[10px] font-black text-blue-900/60 uppercase tracking-widest">{mode === 'JOURNAL' ? 'Journal Insight' : 'Backtest Insight'}</span>
+                <span className="text-[10px] font-black text-blue-900/80 uppercase tracking-widest">{mode === 'JOURNAL' ? 'Journal Insight' : 'Backtest Insight'}</span>
               </div>
               <div className="flex items-center gap-2">
                 <button onClick={() => setIsShareModalOpen(true)} className="p-2 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-xl transition-all flex items-center gap-2 px-4">
@@ -106,7 +105,7 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
                     <Trash2 size={14} strokeWidth={2.5} />{isConfirmingDelete && <span className="text-[10px] font-black uppercase">Confirm Delete</span>}
                   </button>
                 )}
-                <button onClick={onClose} className="p-2 bg-slate-100 hover:bg-slate-200 text-blue-900/40 rounded-xl transition-all"><X size={18} strokeWidth={3} /></button>
+                <button onClick={onClose} className="p-2 bg-slate-100 hover:bg-slate-200 text-blue-900/60 rounded-xl transition-all"><X size={18} strokeWidth={3} /></button>
               </div>
             </div>
             
@@ -117,24 +116,24 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
                   <div className={`px-3 py-1 rounded-xl text-[11px] font-black tracking-widest uppercase ${trade.side === 'LONG' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>{trade.side}</div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  {trade.tags?.map(tag => <span key={tag} className="px-3 py-1.5 bg-slate-50 border border-slate-100 text-blue-900/60 rounded-xl text-[10px] font-black uppercase">#{tag}</span>)}
+                  {trade.tags?.map(tag => <span key={tag} className="px-3 py-1.5 bg-slate-50 border border-slate-100 text-blue-900/80 rounded-xl text-[10px] font-black uppercase">#{tag}</span>)}
                   <button onClick={() => setIsEditingTags(true)} className="p-1.5 text-blue-500 hover:bg-blue-50 rounded-xl transition-colors flex items-center gap-1.5 ml-1"><Edit2 size={13} /><span className="text-[10px] font-black uppercase tracking-tighter">Manage Tags</span></button>
                 </div>
               </div>
 
               <div className="flex gap-4">
                  <div className="text-right">
-                    <span className="text-[9px] font-black text-blue-900/30 uppercase tracking-widest block mb-0.5">Execution Date</span>
+                    <span className="text-[9px] font-black text-blue-900/60 uppercase tracking-widest block mb-0.5">Execution Date</span>
                     <span className="text-sm font-black mono text-slate-900">{new Date(trade.date).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}</span>
                  </div>
                  <div className="w-px h-8 bg-slate-100 self-center"></div>
                  <div className="text-right">
-                    <span className="text-[9px] font-black text-blue-900/30 uppercase tracking-widest block mb-0.5">Risk Reward</span>
+                    <span className="text-[9px] font-black text-blue-900/60 uppercase tracking-widest block mb-0.5">Risk Reward</span>
                     <span className="text-sm font-black mono text-slate-900">{trade.rrRatio}R</span>
                  </div>
                  <div className="w-px h-8 bg-slate-100 self-center"></div>
                  <div className="text-right">
-                    <span className="text-[9px] font-black text-blue-900/30 uppercase tracking-widest block mb-0.5">Final P&L</span>
+                    <span className="text-[9px] font-black text-blue-900/60 uppercase tracking-widest block mb-0.5">Final P&L</span>
                     <span className={`text-sm font-black mono ${trade.pnl >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
                       {isPrivacyActive ? '••••' : `$${trade.pnl.toLocaleString()}`}
                     </span>
@@ -157,7 +156,7 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
                   </h3>
                 </div>
                 {trade.images && trade.images.length > 1 && (
-                  <div className="px-3 py-1 bg-slate-100 rounded-lg text-[10px] font-black text-blue-900/40 mono tracking-tighter">
+                  <div className="px-3 py-1 bg-slate-100 rounded-lg text-[10px] font-black text-blue-900/70 mono tracking-tighter">
                     {activeImageIndex + 1} OF {trade.images.length}
                   </div>
                 )}
@@ -249,14 +248,14 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
                       >
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-2">
-                            <AlignLeft size={12} className="text-blue-900/30 group-hover:text-blue-500 transition-colors" />
-                            <span className="text-[9px] font-black text-blue-900/40 uppercase tracking-widest">Chart Analysis & Remarks</span>
+                            <AlignLeft size={12} className="text-blue-900/60 group-hover:text-blue-500 transition-colors" />
+                            <span className="text-[9px] font-black text-blue-900/70 uppercase tracking-widest">Chart Analysis & Remarks</span>
                           </div>
                           <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-all text-blue-500">
                              <Edit2 size={10} /><span className="text-[8px] font-black uppercase">Edit Note</span>
                           </div>
                         </div>
-                        <p className={`text-[11px] font-black uppercase tracking-tight leading-relaxed whitespace-pre-wrap ${currentImage?.description ? 'text-blue-900/70' : 'text-blue-900/20 italic'}`}>
+                        <p className={`text-[11px] font-black uppercase tracking-tight leading-relaxed whitespace-pre-wrap ${currentImage?.description ? 'text-blue-900/80' : 'text-blue-900/50 italic'}`}>
                           {currentImage?.description || 'Click to add specific notes for this chart screenshot...'}
                         </p>
                       </div>
@@ -264,7 +263,7 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
                   </div>
                 </div>
               ) : (
-                <div className="py-20 bg-slate-50 border border-dashed border-slate-200 rounded-[3rem] flex flex-col items-center justify-center text-blue-900/20">
+                <div className="py-20 bg-slate-50 border border-dashed border-slate-200 rounded-[3rem] flex flex-col items-center justify-center text-blue-900/50">
                   <ImageIcon size={48} strokeWidth={1} className="mb-4" />
                   <span className="text-[11px] font-black uppercase tracking-[0.3em]">No Visual Evidence Linked</span>
                 </div>
@@ -276,7 +275,7 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <div className="w-1.5 h-4 bg-slate-200 rounded-full"></div>
-                      <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Trade Retrospective</h3>
+                      <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Trade Retrospective</h3>
                     </div>
                     {!isEditingNotes && (
                       <button 
@@ -314,7 +313,7 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
                         {trade.notes || 'No retrospective comments recorded. Click to add your thoughts...'}
                       </p>
                       <div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity">
-                         <MessageSquare size={14} className="text-blue-900/20" />
+                         <MessageSquare size={14} className="text-blue-900/50" />
                       </div>
                     </div>
                   )}
@@ -323,7 +322,7 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
                <div className="space-y-4">
                   <div className="flex items-center gap-2">
                     <div className="w-1.5 h-4 bg-slate-200 rounded-full"></div>
-                    <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Execution Details</h3>
+                    <h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Execution Details</h3>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                      <DetailMiniCard label="Strategy" value={trade.strategy || 'Manual'} />
@@ -362,7 +361,7 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
 
 const DetailMiniCard: React.FC<{ label: string; value: string }> = ({ label, value }) => (
   <div className="p-4 bg-white border border-slate-100 rounded-2xl shadow-sm">
-    <span className="text-[8px] font-black text-slate-300 uppercase tracking-widest block mb-1">{label}</span>
+    <span className="text-[8px] font-black text-slate-500 uppercase tracking-widest block mb-1">{label}</span>
     <span className="text-[11px] font-black text-slate-900 uppercase truncate block">{value}</span>
   </div>
 );

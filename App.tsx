@@ -1,4 +1,3 @@
-
 /**
  * [CORE APPLICATION LOGIC]
  */
@@ -151,19 +150,19 @@ const App: React.FC = () => {
               <span className={`text-[8px] font-bold ${themeText} uppercase tracking-widest leading-none mt-0.5`}>Official</span>
             </div>
             <div className="ml-2 flex bg-slate-100 p-0.5 rounded-full border border-slate-200">
-              <button onClick={() => setAppMode('JOURNAL')} className={`px-3 py-1 rounded-full text-[8px] font-black transition-all ${appMode === 'JOURNAL' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-400'}`}>日誌</button>
-              <button onClick={() => setAppMode('BACKTEST')} className={`px-3 py-1 rounded-full text-[8px] font-black transition-all ${appMode === 'BACKTEST' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-400'}`}>回測</button>
+              <button onClick={() => setAppMode('JOURNAL')} className={`px-3 py-1 rounded-full text-[8px] font-black transition-all ${appMode === 'JOURNAL' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500'}`}>日誌</button>
+              <button onClick={() => setAppMode('BACKTEST')} className={`px-3 py-1 rounded-full text-[8px] font-black transition-all ${appMode === 'BACKTEST' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500'}`}>回測</button>
             </div>
           </div>
           <div className="flex items-center gap-4">
             <button 
               onClick={() => setIsPrivacyActive(!isPrivacyActive)} 
-              className={`p-2 rounded-xl transition-all ${isPrivacyActive ? 'bg-blue-600 text-white shadow-lg shadow-blue-200' : 'bg-slate-100 text-blue-900/40 hover:bg-slate-200'}`}
+              className={`p-2 rounded-xl transition-all ${isPrivacyActive ? 'bg-blue-600 text-white shadow-lg shadow-blue-200' : 'bg-slate-100 text-blue-900/60 hover:bg-slate-200'}`}
             >
               {isPrivacyActive ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
             <div className="flex flex-col items-end min-w-[80px]">
-              <span className="text-[8px] text-blue-900/60 font-black uppercase tracking-widest">{appMode === 'JOURNAL' ? 'Net Profit' : 'BT Profit'}</span>
+              <span className="text-[8px] text-blue-900/80 font-black uppercase tracking-widest">{appMode === 'JOURNAL' ? 'Net Profit' : 'BT Profit'}</span>
               <span className={`text-xs font-black mono leading-none ${totalPnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
                 {isPrivacyActive ? '••••' : (totalPnl >= 0 ? '+$' : '-$') + Math.abs(totalPnl).toLocaleString()}
               </span>
@@ -187,7 +186,7 @@ const App: React.FC = () => {
                     <span className={`px-2 py-0.5 rounded-full ${themeBg} text-white text-[9px] font-black uppercase tracking-widest`}>
                         {appMode}
                     </span>
-                    <span className="text-[10px] text-slate-400 font-bold uppercase tracking-[0.3em]">Smart Trading Journal</span>
+                    <span className="text-[10px] text-slate-500 font-bold uppercase tracking-[0.3em]">Smart Trading Journal</span>
                 </div>
             </div>
           </div>
@@ -224,8 +223,8 @@ const App: React.FC = () => {
               {selectedDateKey && (
                 <div className="animate-in slide-in-from-bottom-4 duration-500 px-2">
                   <div className="flex items-center gap-2 mb-4">
-                    <History size={14} className="text-blue-900/70" />
-                    <h3 className="text-xs font-black text-blue-900/80 uppercase tracking-wider">{selectedDateKey}</h3>
+                    <History size={14} className="text-blue-900/80" />
+                    <h3 className="text-xs font-black text-blue-900/90 uppercase tracking-wider">{selectedDateKey}</h3>
                     <div className="h-px flex-1 bg-slate-200"></div>
                   </div>
                   {tradesForSelectedDay.length > 0 ? (
@@ -240,12 +239,12 @@ const App: React.FC = () => {
                           </div>
                           <div className="flex flex-wrap gap-1">
                             {trade.session && <span className={`px-1.5 py-0.5 ${appMode === 'JOURNAL' ? 'bg-blue-100 text-blue-900' : 'bg-indigo-100 text-indigo-900'} rounded-lg text-[7px] font-black uppercase tracking-tight`}>{trade.session}</span>}
-                            {trade.tags?.slice(0, 3).map(tag => <span key={tag} className="px-1.5 py-0.5 bg-slate-100 text-blue-900/40 rounded-lg text-[7px] font-black uppercase">#{tag}</span>)}
+                            {trade.tags?.slice(0, 3).map(tag => <span key={tag} className="px-1.5 py-0.5 bg-slate-100 text-blue-900/60 rounded-lg text-[7px] font-black uppercase">#{tag}</span>)}
                           </div>
                         </div>
                       ))}
                     </div>
-                  ) : <div className="bg-slate-50 border border-slate-100 border-dashed rounded-[2rem] p-8 text-center text-blue-900/40 text-[10px] font-black uppercase tracking-widest">今日無紀錄</div>}
+                  ) : <div className="bg-slate-50 border border-slate-100 border-dashed rounded-[2rem] p-8 text-center text-blue-900/60 text-[10px] font-black uppercase tracking-widest">今日無紀錄</div>}
                 </div>
               )}
             </div>
@@ -255,19 +254,19 @@ const App: React.FC = () => {
 
       <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-full px-4">
         <nav className="floating-nav rounded-[2.5rem] flex items-center justify-between p-1.5 max-w-md mx-auto bg-white/90 backdrop-blur-xl border border-white shadow-2xl">
-          <button onClick={() => { setActiveView('CALENDAR'); setSelectedDateKey(null); }} className={`flex-1 h-11 rounded-[2rem] flex flex-col items-center justify-center gap-0.5 transition-all ${activeView === 'CALENDAR' ? `${themeBg} text-white shadow-lg` : 'text-blue-900/40'}`}>
+          <button onClick={() => { setActiveView('CALENDAR'); setSelectedDateKey(null); }} className={`flex-1 h-11 rounded-[2rem] flex flex-col items-center justify-center gap-0.5 transition-all ${activeView === 'CALENDAR' ? `${themeBg} text-white shadow-lg` : 'text-blue-900/70'}`}>
             <Calendar size={16} /><span className="text-[7px] font-bold uppercase">首頁</span>
           </button>
-          <button onClick={() => setActiveView('CATEGORIES')} className={`flex-1 h-11 rounded-[2rem] flex flex-col items-center justify-center gap-0.5 transition-all ${activeView === 'CATEGORIES' ? `${themeBg} text-white shadow-lg` : 'text-blue-900/40'}`}>
+          <button onClick={() => setActiveView('CATEGORIES')} className={`flex-1 h-11 rounded-[2rem] flex flex-col items-center justify-center gap-0.5 transition-all ${activeView === 'CATEGORIES' ? `${themeBg} text-white shadow-lg` : 'text-blue-900/70'}`}>
             <Shapes size={16} /><span className="text-[7px] font-bold uppercase">分類</span>
           </button>
           <div className="px-1.5">
             <button onClick={() => setIsAddModalOpen(true)} className={`w-11 h-11 ${appMode === 'JOURNAL' ? 'bg-slate-900' : 'bg-indigo-900'} rounded-full flex items-center justify-center text-white hover:${themeBg} transition-all shadow-xl`}><Plus size={20} strokeWidth={3} /></button>
           </div>
-          <button onClick={() => setActiveView('ANALYTICS')} className={`flex-1 h-11 rounded-[2rem] flex flex-col items-center justify-center gap-0.5 transition-all ${activeView === 'ANALYTICS' ? `${themeBg} text-white shadow-lg` : 'text-blue-900/40'}`}>
+          <button onClick={() => setActiveView('ANALYTICS')} className={`flex-1 h-11 rounded-[2rem] flex flex-col items-center justify-center gap-0.5 transition-all ${activeView === 'ANALYTICS' ? `${themeBg} text-white shadow-lg` : 'text-blue-900/70'}`}>
             <BarChart3 size={16} /><span className="text-[7px] font-bold uppercase">分析</span>
           </button>
-          <button onClick={() => setActiveView('SETTINGS')} className={`flex-1 h-11 rounded-[2rem] flex flex-col items-center justify-center gap-0.5 transition-all ${activeView === 'SETTINGS' ? `${themeBg} text-white shadow-lg` : 'text-blue-900/40'}`}>
+          <button onClick={() => setActiveView('SETTINGS')} className={`flex-1 h-11 rounded-[2rem] flex flex-col items-center justify-center gap-0.5 transition-all ${activeView === 'SETTINGS' ? `${themeBg} text-white shadow-lg` : 'text-blue-900/70'}`}>
             <SettingsIcon size={16} /><span className="text-[7px] font-bold uppercase">設定</span>
           </button>
         </nav>
