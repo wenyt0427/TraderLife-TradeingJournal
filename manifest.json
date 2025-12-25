@@ -1,10 +1,9 @@
 
 {
-  "name": "TraderLife - Smart Trading Journal",
+  "name": "TraderLife - 專業交易紀錄",
   "short_name": "TraderLife",
-  "description": "Professional trading journal for disciplined traders.",
-  "start_url": "./index.html",
-  "scope": "./",
+  "description": "高效能、專業化的交易紀錄與績效分析系統。",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#f8fafc",
   "theme_color": "#2563eb",
@@ -12,14 +11,10 @@
   "icons": [
     {
       "src": "https://raw.githubusercontent.com/wenyt0427/wennnn/main/Gemini_Generated_Image_dl62h6dl62h6dl62%20(1)%20(1)%20(2).png",
-      "sizes": "192x192",
+      "sizes": "512x512",
       "type": "image/png",
       "purpose": "any maskable"
-    },
-    {
-      "src": "https://raw.githubusercontent.com/wenyt0427/wennnn/main/Gemini_Generated_Image_dl62h6dl62h6dl62%20(1)%20(1)%20(2).png",
-      "sizes": "512x512",
-      "type": "image/png"
     }
-  ]
+  ],
+  "categories": ["finance", "productivity"]
 }

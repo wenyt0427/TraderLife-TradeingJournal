@@ -6,13 +6,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>TraderLife Journal - Tech Bright</title>
     
-    <!-- PWA Meta Tags -->
+    <!-- PWA & Mobile Optimization -->
+    <link rel="manifest" href="manifest.json">
     <meta name="theme-color" content="#2563eb">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="TraderLife">
     <link rel="apple-touch-icon" href="https://raw.githubusercontent.com/wenyt0427/wennnn/main/Gemini_Generated_Image_dl62h6dl62h6dl62%20(1)%20(1)%20(2).png">
-    <link rel="manifest" href="manifest.json">
 
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -76,19 +76,5 @@
 <body class="antialiased selection:bg-blue-500 selection:text-white">
     <div id="root"></div>
     <script type="module" src="index.tsx"></script>
-    <script>
-        // 強制使用相對根路徑註冊，避免 Standalone 模式下的路徑偏移
-        if ('serviceWorker' in navigator) {
-            window.addEventListener('load', () => {
-                navigator.serviceWorker.register('sw.js', { scope: './' })
-                    .then(reg => {
-                        console.log('Service Worker Registered at scope:', reg.scope);
-                        // 強制更新
-                        reg.update();
-                    })
-                    .catch(err => console.log('Service Worker Registration Failed', err));
-            });
-        }
-    </script>
 </body>
 </html>
