@@ -163,7 +163,7 @@ const App: React.FC = () => {
         </div>
       </header>
 
-      <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 pt-16 pb-32">
+      <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 pt-16 pb-36">
         {activeView === 'CALENDAR' && (
           <div className="mb-8 pt-4 flex flex-col items-center animate-in fade-in slide-in-from-top-4 duration-700">
             <div className="relative mb-4">
@@ -244,55 +244,55 @@ const App: React.FC = () => {
         </div>
       </main>
 
-      {/* 固定於最下方的導航欄 */}
-      <div className="fixed bottom-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-2xl border-t border-slate-200 shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.08)]">
-        <div className="max-w-md mx-auto px-4 pt-2 pb-8 flex items-center justify-between">
+      {/* 真正吸底的全寬導航欄 */}
+      <nav className="fixed bottom-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-3xl border-t border-slate-200 shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.1)]">
+        <div className="max-w-md mx-auto px-6 flex items-end justify-between" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 16px) + 8px)', paddingTop: '12px' }}>
           <button 
             onClick={() => { setActiveView('CALENDAR'); setSelectedDateKey(null); }} 
-            className={`flex-1 flex flex-col items-center justify-center gap-1 py-1 transition-all ${activeView === 'CALENDAR' ? themeText : 'text-slate-400'}`}
+            className={`flex-1 flex flex-col items-center justify-center gap-1.5 transition-all active:scale-90 ${activeView === 'CALENDAR' ? themeText : 'text-slate-400'}`}
           >
-            <Calendar size={20} strokeWidth={activeView === 'CALENDAR' ? 2.5 : 2} />
+            <Calendar size={22} strokeWidth={activeView === 'CALENDAR' ? 2.5 : 2} />
             <span className="text-[9px] font-black uppercase tracking-tighter">首頁</span>
-            {activeView === 'CALENDAR' && <div className={`w-1 h-1 rounded-full ${themeBg} mt-0.5`}></div>}
+            {activeView === 'CALENDAR' && <div className={`w-1 h-1 rounded-full ${themeBg}`}></div>}
           </button>
           
           <button 
             onClick={() => setActiveView('CATEGORIES')} 
-            className={`flex-1 flex flex-col items-center justify-center gap-1 py-1 transition-all ${activeView === 'CATEGORIES' ? themeText : 'text-slate-400'}`}
+            className={`flex-1 flex flex-col items-center justify-center gap-1.5 transition-all active:scale-90 ${activeView === 'CATEGORIES' ? themeText : 'text-slate-400'}`}
           >
-            <Shapes size={20} strokeWidth={activeView === 'CATEGORIES' ? 2.5 : 2} />
+            <Shapes size={22} strokeWidth={activeView === 'CATEGORIES' ? 2.5 : 2} />
             <span className="text-[9px] font-black uppercase tracking-tighter">分類</span>
-            {activeView === 'CATEGORIES' && <div className={`w-1 h-1 rounded-full ${themeBg} mt-0.5`}></div>}
+            {activeView === 'CATEGORIES' && <div className={`w-1 h-1 rounded-full ${themeBg}`}></div>}
           </button>
           
-          <div className="flex-1 flex justify-center -mt-8">
+          <div className="flex-1 flex justify-center -mt-10">
             <button 
               onClick={() => setIsAddModalOpen(true)} 
-              className={`w-14 h-14 ${appMode === 'JOURNAL' ? 'bg-slate-900' : 'bg-indigo-900'} rounded-full flex items-center justify-center text-white shadow-2xl hover:scale-110 active:scale-90 transition-all border-4 border-white`}
+              className={`w-14 h-14 ${appMode === 'JOURNAL' ? 'bg-slate-900' : 'bg-indigo-900'} rounded-full flex items-center justify-center text-white shadow-[0_15px_30px_-5px_rgba(0,0,0,0.2)] hover:scale-110 active:scale-95 transition-all border-4 border-white`}
             >
-              <Plus size={28} strokeWidth={3} />
+              <Plus size={30} strokeWidth={3} />
             </button>
           </div>
           
           <button 
             onClick={() => setActiveView('ANALYTICS')} 
-            className={`flex-1 flex flex-col items-center justify-center gap-1 py-1 transition-all ${activeView === 'ANALYTICS' ? themeText : 'text-slate-400'}`}
+            className={`flex-1 flex flex-col items-center justify-center gap-1.5 transition-all active:scale-90 ${activeView === 'ANALYTICS' ? themeText : 'text-slate-400'}`}
           >
-            <BarChart3 size={20} strokeWidth={activeView === 'ANALYTICS' ? 2.5 : 2} />
+            <BarChart3 size={22} strokeWidth={activeView === 'ANALYTICS' ? 2.5 : 2} />
             <span className="text-[9px] font-black uppercase tracking-tighter">分析</span>
-            {activeView === 'ANALYTICS' && <div className={`w-1 h-1 rounded-full ${themeBg} mt-0.5`}></div>}
+            {activeView === 'ANALYTICS' && <div className={`w-1 h-1 rounded-full ${themeBg}`}></div>}
           </button>
           
           <button 
             onClick={() => setActiveView('SETTINGS')} 
-            className={`flex-1 flex flex-col items-center justify-center gap-1 py-1 transition-all ${activeView === 'SETTINGS' ? themeText : 'text-slate-400'}`}
+            className={`flex-1 flex flex-col items-center justify-center gap-1.5 transition-all active:scale-90 ${activeView === 'SETTINGS' ? themeText : 'text-slate-400'}`}
           >
-            <SettingsIcon size={20} strokeWidth={activeView === 'SETTINGS' ? 2.5 : 2} />
+            <SettingsIcon size={22} strokeWidth={activeView === 'SETTINGS' ? 2.5 : 2} />
             <span className="text-[9px] font-black uppercase tracking-tighter">設定</span>
-            {activeView === 'SETTINGS' && <div className={`w-1 h-1 rounded-full ${themeBg} mt-0.5`}></div>}
+            {activeView === 'SETTINGS' && <div className={`w-1 h-1 rounded-full ${themeBg}`}></div>}
           </button>
         </div>
-      </div>
+      </nav>
 
       {isAddModalOpen && <AddTradeModal onClose={() => setIsAddModalOpen(false)} onSave={handleAddTrade} settings={settings} />}
       {selectedTrade && <TradeDetailModal trade={selectedTrade} onClose={() => setSelectedTrade(null)} onDelete={handleDeleteTrade} onUpdate={handleUpdateTrade} settings={settings} mode={appMode} isPrivacyActive={isPrivacyActive} />}
