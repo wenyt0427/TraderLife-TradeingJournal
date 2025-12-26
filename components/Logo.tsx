@@ -14,7 +14,7 @@ interface LogoProps {
  */
 const TraderLifeLogo: React.FC<LogoProps> = ({ className, size = 24, isWhite = false }) => {
   // --- 使用者自定義區域 ---
-  const logoSource = "https://raw.githubusercontent.com/wenyt0427/wennnn/refs/heads/main/20251226_183810_0000.png"; 
+  const logoSource = "https://raw.githubusercontent.com/wenyt0427/wennnn/main/Gemini_Generated_Image_dl62h6dl62h6dl62%20(1)%20(1)%20(2).png"; 
   // ----------------------
 
   return (
