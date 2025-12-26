@@ -179,7 +179,7 @@ const AnalyticsView: React.FC<AnalyticsViewProps> = ({ trades, isPrivacyActive }
         <StatCard icon={<TrendingUp className="text-emerald-500" />} label="均獲利" value={`+$${stats.avgWin.toFixed(0)}`} />
         <StatCard icon={<TrendingDown className="text-rose-500" />} label="均虧損" value={`-$${stats.avgLoss.toFixed(0)}`} />
         <StatCard icon={<Target className="text-amber-500" />} label="獲利因子" value={stats.profitFactor.toFixed(2)} />
-        <StatCard icon={<Award className="text-blue-600" />} label="淨盈虧" value={formatPnl(stats.totalPnl)} highlight />
+        <StatCard icon={<Award className="text-blue-600" />} label="淨盈虧" value={formatPnl(stats.totalPnl)} />
       </div>
 
       {/* 圖表區 */}

@@ -1,6 +1,5 @@
-
 import React, { useState, useRef, useEffect } from 'react';
-import { X, Check, DollarSign, Activity, Trash2, ChevronDown, Clock, Calendar as CalendarIcon, Type, Plus, Tag as TagIcon, Sparkles, Image as ImageIcon, MapPin, AlignLeft, Hash, Target, Save, Maximize2 } from 'lucide-react';
+import { X, Check, DollarSign, Activity, Trash2, ChevronDown, Clock, Calendar as CalendarIcon, Type, Plus, Tag as TagIcon, Sparkles, Image as ImageIcon, MapPin, AlignLeft, Hash, Target, Save, Maximize2, Edit2 } from 'lucide-react';
 import { Trade, TradeSide, UserSettings, TradeImage } from '../types';
 
 interface AddTradeModalProps {
@@ -25,14 +24,26 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
   const [images, setImages] = useState<TradeImage[]>([]);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
 
+  // 圖片輪播與編輯狀態
   const [activeImageIndex, setActiveImageIndex] = useState(0);
+  const [isEditingDescription, setIsEditingDescription] = useState(false);
+  const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const touchStartX = useRef<number | null>(null);
   const touchEndX = useRef<number | null>(null);
   const minSwipeDistance = 50;
 
+  // 下拉選單狀態
   const [showSymbolDropdown, setShowSymbolDropdown] = useState(false);
   const [showSessionDropdown, setShowSessionDropdown] = useState(false);
   const [showRrDropdown, setShowRrDropdown] = useState(false);
+  
+  // 新增模式狀態
+  const [isAddingNewSymbol, setIsAddingNewSymbol] = useState(false);
+  const [newSymbolValue, setNewSymbolValue] = useState('');
+  const [isAddingNewSession, setIsAddingNewSession] = useState(false);
+  const [newSessionValue, setNewSessionValue] = useState('');
+  const [isAddingNewRr, setIsAddingNewRr] = useState(false);
+  const [newRrValue, setNewRrValue] = useState('');
   
   const symbolRef = useRef<HTMLDivElement>(null);
   const sessionRef = useRef<HTMLDivElement>(null);
@@ -40,9 +51,18 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (symbolRef.current && !symbolRef.current.contains(event.target as Node)) setShowSymbolDropdown(false);
-      if (sessionRef.current && !sessionRef.current.contains(event.target as Node)) setShowSessionDropdown(false);
-      if (rrRef.current && !rrRef.current.contains(event.target as Node)) setShowRrDropdown(false);
+      if (symbolRef.current && !symbolRef.current.contains(event.target as Node)) {
+        setShowSymbolDropdown(false);
+        setIsAddingNewSymbol(false);
+      }
+      if (sessionRef.current && !sessionRef.current.contains(event.target as Node)) {
+        setShowSessionDropdown(false);
+        setIsAddingNewSession(false);
+      }
+      if (rrRef.current && !rrRef.current.contains(event.target as Node)) {
+        setShowRrDropdown(false);
+        setIsAddingNewRr(false);
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
@@ -53,7 +73,6 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
     Array.from(files).forEach(file => {
       if (file.size > 1024 * 1024 * 3.5) {
         alert("圖片檔案過大 (建議小於 3.5MB)！");
-        return;
       }
       const reader = new FileReader();
       reader.onloadend = () => {
@@ -70,8 +89,11 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
   const removeImage = (index: number) => {
     setImages(prev => {
       const newList = prev.filter((_, i) => i !== index);
-      if (activeImageIndex >= newList.length && newList.length > 0) setActiveImageIndex(newList.length - 1);
-      else if (newList.length === 0) setActiveImageIndex(0);
+      if (activeImageIndex >= newList.length && newList.length > 0) {
+        setActiveImageIndex(newList.length - 1);
+      } else if (newList.length === 0) {
+        setActiveImageIndex(0);
+      }
       return newList;
     });
   };
@@ -84,6 +106,7 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
     setSelectedTags(prev => prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag]);
   };
 
+  // 手勢處理
   const onTouchStart = (e: React.TouchEvent | React.MouseEvent) => {
     touchEndX.current = null;
     touchStartX.current = 'touches' in e ? e.touches[0].clientX : e.clientX;
@@ -96,126 +119,551 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
   const onTouchEnd = () => {
     if (!touchStartX.current || !touchEndX.current) return;
     const distance = touchStartX.current - touchEndX.current;
-    if (distance > minSwipeDistance && activeImageIndex < images.length - 1) setActiveImageIndex(prev => prev + 1);
-    else if (distance < -minSwipeDistance && activeImageIndex > 0) setActiveImageIndex(prev => prev - 1);
+    if (distance > minSwipeDistance && activeImageIndex < images.length - 1) {
+      setActiveImageIndex(prev => prev + 1);
+      setIsEditingDescription(false);
+    } else if (distance < -minSwipeDistance && activeImageIndex > 0) {
+      setActiveImageIndex(prev => prev - 1);
+      setIsEditingDescription(false);
+    }
+  };
+
+  const handleAddNewSymbol = () => {
+    const val = newSymbolValue.trim().toUpperCase();
+    if (!val) return;
+    setSymbol(val);
+    if (onUpdateSettings && !settings.frequentSymbols.includes(val)) {
+      onUpdateSettings({ ...settings, frequentSymbols: [...settings.frequentSymbols, val] });
+    }
+    setNewSymbolValue('');
+    setIsAddingNewSymbol(false);
+    setShowSymbolDropdown(false);
+  };
+
+  const handleAddNewSession = () => {
+    const val = newSessionValue.trim();
+    if (!val) return;
+    setSession(val);
+    if (onUpdateSettings && !settings.frequentSessions.includes(val)) {
+      onUpdateSettings({ ...settings, frequentSessions: [...settings.frequentSessions, val] });
+    }
+    setNewSessionValue('');
+    setIsAddingNewSession(false);
+    setShowSessionDropdown(false);
+  };
+
+  const handleAddNewRr = () => {
+    const val = parseFloat(newRrValue);
+    if (isNaN(val)) return;
+    setRrRatio(val.toString());
+    if (onUpdateSettings && !settings.frequentRrRatios.includes(val)) {
+      const newRrs = [...settings.frequentRrRatios, val].sort((a, b) => a - b);
+      onUpdateSettings({ ...settings, frequentRrRatios: newRrs });
+    }
+    setNewRrValue('');
+    setIsAddingNewRr(false);
+    setShowRrDropdown(false);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const parsedPnl = parseFloat(pnl);
     const parsedRr = parseFloat(rrRatio);
-    if (!symbol) { alert("請選擇標的"); return; }
-    if (isNaN(parsedPnl)) { alert("請輸入盈虧"); return; }
+    if (!symbol) { alert("請選擇或新增交易標的"); return; }
+    if (isNaN(parsedPnl)) { alert("請輸入正確的盈虧金額"); return; }
+    if (isNaN(parsedRr)) { alert("請輸入正確的盈虧比"); return; }
+
     const finalDate = useTime ? new Date(dateTimeValue).toISOString() : new Date(dateValue).toISOString();
-    onSave({ date: finalDate, symbol: symbol.toUpperCase(), side, strategy: strategy || 'Manual', session, pnl: parsedPnl, rrRatio: parsedRr || 0, notes, images, tags: selectedTags });
+    onSave({ 
+      date: finalDate, 
+      symbol: symbol.toUpperCase(), 
+      side, 
+      strategy: strategy || 'Manual', 
+      session, 
+      pnl: parsedPnl, 
+      rrRatio: parsedRr, 
+      notes, 
+      images, 
+      tags: selectedTags 
+    });
     onClose();
   };
 
   const currentImage = images[activeImageIndex];
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-start justify-center p-4 bg-slate-900/40 backdrop-blur-md overflow-y-auto pt-6 pb-20">
-      <div className="relative w-full max-w-xl bg-white rounded-[2.5rem] border border-slate-200 shadow-2xl animate-in fade-in zoom-in duration-300">
-        <button onClick={onClose} type="button" className="absolute top-4 right-4 p-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-slate-500 z-10"><X size={16}/></button>
+    <>
+      <div className="fixed inset-0 z-[100] flex items-start justify-center p-4 bg-slate-900/40 backdrop-blur-md overflow-y-auto pt-6 pb-20">
+        <div className="relative w-full max-w-xl bg-white rounded-[2.5rem] border border-slate-200 shadow-2xl animate-in fade-in zoom-in duration-300">
+          <button onClick={onClose} type="button" className="absolute top-4 right-4 p-1.5 bg-slate-100 hover:bg-slate-200 rounded-lg text-slate-500 z-10"><X size={16} strokeWidth={2.5} /></button>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-5">
-          <h2 className="text-xl font-black text-slate-900 tracking-tight">紀錄新交易</h2>
-          
-          <div className="space-y-4">
-            <div className="p-4 bg-slate-50 rounded-[1.5rem] border border-slate-100 space-y-4">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1 relative" ref={symbolRef}>
-                  <label className="block text-[8px] font-black text-blue-900/60 uppercase tracking-widest ml-1">Symbol</label>
-                  <button type="button" onClick={() => setShowSymbolDropdown(!showSymbolDropdown)} className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-[11px] font-black text-slate-900 flex items-center justify-between">
-                    <span className="truncate">{symbol || '選擇標的'}</span><ChevronDown size={14}/>
-                  </button>
-                  {showSymbolDropdown && (
-                    <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-[110] max-h-40 overflow-y-auto">
-                      {settings.frequentSymbols.map(s => (
-                        <button key={s} type="button" onClick={() => {setSymbol(s); setShowSymbolDropdown(false);}} className="w-full text-left px-3 py-2 text-[10px] font-black hover:bg-slate-50">{s}</button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-[8px] font-black text-blue-900/60 uppercase tracking-widest ml-1">P&L ($)</label>
-                  <input required type="number" step="0.01" placeholder="0.00" value={pnl} onChange={(e) => setPnl(e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-[11px] font-black text-slate-900 mono focus:outline-none" />
-                </div>
-              </div>
-              <div className="flex gap-1 p-1 bg-white rounded-xl border border-slate-200">
-                <button type="button" onClick={() => setSide('LONG')} className={`flex-1 py-1.5 rounded-lg text-[10px] font-black ${side === 'LONG' ? 'bg-emerald-500 text-white shadow-sm' : 'text-blue-900/40'}`}>LONG</button>
-                <button type="button" onClick={() => setSide('SHORT')} className={`flex-1 py-1.5 rounded-lg text-[10px] font-black ${side === 'SHORT' ? 'bg-rose-500 text-white shadow-sm' : 'text-blue-900/40'}`}>SHORT</button>
-              </div>
+          <form onSubmit={handleSubmit} className="p-6 space-y-5">
+            <div>
+              <span className="text-[9px] font-black text-blue-500 uppercase tracking-widest block mb-0.5">Editor</span>
+              <h2 className="text-xl font-black text-slate-900 tracking-tight">紀錄這筆交易</h2>
             </div>
-
-            <div className="space-y-1">
-              <label className="block text-[8px] font-black text-blue-900/60 uppercase tracking-widest ml-1">Retrospective</label>
-              <textarea rows={3} placeholder="寫下交易想法..." value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 text-[11px] font-bold text-slate-900 focus:outline-none resize-none" />
-            </div>
-
+            
             <div className="space-y-4">
-              <div className="flex items-center justify-between px-1">
-                <label className="text-[8px] font-black text-blue-900/60 uppercase tracking-widest flex items-center gap-1.5"><ImageIcon size={10} /> Chart Evidence</label>
-                {images.length > 0 && (
-                  <label className="text-[8px] font-black text-blue-600 uppercase tracking-widest cursor-pointer flex items-center gap-1">
-                    <Plus size={10} strokeWidth={3}/> Add
-                    <input type="file" multiple accept="image/*" className="hidden" onChange={(e) => handleFiles(e.target.files)} />
-                  </label>
-                )}
-              </div>
-
-              {images.length > 0 ? (
-                <div className="relative group/carousel">
-                  {/* 自適應卡片容器：外層寬度由圖片撐開，徹底消除側邊空白 */}
-                  <div 
-                    className="relative w-full transition-all duration-300 overflow-hidden touch-pan-y cursor-grab active:cursor-grabbing"
-                    style={{ maxHeight: '65vh' }}
-                    onTouchStart={onTouchStart}
-                    onTouchMove={onTouchMove}
-                    onTouchEnd={onTouchEnd}
-                    onMouseDown={onTouchStart}
-                    onMouseMove={onTouchMove}
-                    onMouseUp={onTouchEnd}
-                    onMouseLeave={onTouchEnd}
-                  >
-                    <div className="flex transition-transform duration-500 ease-out pointer-events-none" style={{ transform: `translateX(-${activeImageIndex * 100}%)` }}>
-                      {images.map((img, idx) => (
-                        <div key={idx} className="min-w-full flex justify-center py-2">
-                           <div className="relative w-fit h-auto rounded-[2rem] overflow-hidden border border-slate-100 shadow-xl bg-white pointer-events-auto">
-                              <img src={img.data} className="block max-w-full h-auto max-h-[60vh] object-contain select-none" alt={`Evidence ${idx + 1}`} draggable={false} />
-                              <button type="button" onClick={(e) => { e.stopPropagation(); removeImage(idx); }} className="absolute top-4 right-4 p-2 bg-rose-500/90 backdrop-blur-sm text-white rounded-full shadow-lg active:scale-90 transition-all"><Trash2 size={14}/></button>
-                           </div>
-                        </div>
-                      ))}
-                    </div>
-                    {images.length > 1 && (
-                      <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-1.5 p-1 bg-black/10 backdrop-blur-sm rounded-full">
-                        {images.map((_, idx) => (
-                          <div key={idx} className={`h-1 rounded-full transition-all ${idx === activeImageIndex ? 'w-6 bg-white shadow-sm' : 'w-1 bg-white/40'}`} />
-                        ))}
+              <div className="p-4 bg-slate-50 rounded-[1.5rem] border border-slate-100 space-y-4">
+                <div className="grid grid-cols-2 gap-3">
+                  {/* 智慧標的選擇 */}
+                  <div className="space-y-1 relative" ref={symbolRef}>
+                    <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">Symbol</label>
+                    <button 
+                      type="button"
+                      onClick={() => setShowSymbolDropdown(!showSymbolDropdown)}
+                      className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-[11px] font-black text-slate-900 focus:outline-none flex items-center justify-between"
+                    >
+                      <span className="truncate">{symbol || '選擇標的'}</span>
+                      <ChevronDown size={14} className={`text-slate-400 transition-transform ${showSymbolDropdown ? 'rotate-180' : ''}`} />
+                    </button>
+                    
+                    {showSymbolDropdown && (
+                      <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-[110] max-h-56 overflow-hidden flex flex-col">
+                        {!isAddingNewSymbol ? (
+                          <>
+                            <div className="overflow-y-auto max-h-40">
+                              {settings.frequentSymbols.map(s => (
+                                <button 
+                                  key={s} 
+                                  type="button" 
+                                  onClick={() => {setSymbol(s); setShowSymbolDropdown(false);}} 
+                                  className={`w-full text-left px-3 py-2.5 text-[10px] font-black hover:bg-slate-50 transition-colors flex items-center justify-between ${symbol === s ? 'text-blue-600 bg-blue-50/50' : 'text-slate-700'}`}
+                                >
+                                  {s}
+                                  {symbol === s && <Check size={12} />}
+                                </button>
+                              ))}
+                            </div>
+                            <button 
+                              type="button"
+                              onClick={() => setIsAddingNewSymbol(true)}
+                              className="w-full text-left px-3 py-3 text-[10px] font-black text-blue-600 border-t border-slate-100 hover:bg-blue-50 flex items-center gap-2"
+                            >
+                              <Plus size={12} strokeWidth={3} /> 新增自定義商品
+                            </button>
+                          </>
+                        ) : (
+                          <div className="p-2 animate-in fade-in slide-in-from-top-1 bg-blue-50/30">
+                            <div className="flex gap-1.5 items-center">
+                              <input 
+                                autoFocus 
+                                type="text" 
+                                placeholder="例如: SOLUSDT" 
+                                value={newSymbolValue}
+                                onChange={(e) => setNewSymbolValue(e.target.value)}
+                                onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddNewSymbol())}
+                                className="min-w-0 flex-1 bg-white border border-blue-200 rounded-lg py-1.5 px-2 text-[10px] font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                              />
+                              <button 
+                                type="button" 
+                                onClick={handleAddNewSymbol}
+                                className="flex-shrink-0 p-1.5 bg-emerald-500 text-white rounded-lg active:scale-90 transition-all shadow-sm"
+                              >
+                                <Check size={16} strokeWidth={3} />
+                              </button>
+                              <button 
+                                type="button" 
+                                onClick={() => setIsAddingNewSymbol(false)}
+                                className="flex-shrink-0 p-1.5 bg-slate-200 text-slate-500 rounded-lg active:scale-90 transition-all"
+                              >
+                                <X size={16} strokeWidth={3} />
+                              </button>
+                            </div>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
 
-                  <div className="mt-4">
-                    <textarea rows={2} placeholder="添加具體描述..." value={currentImage?.description || ''} onChange={(e) => updateImageDescription(activeImageIndex, e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 text-[10px] font-bold text-slate-800 focus:outline-none resize-none transition-all" />
+                  {/* 智慧時段選擇 */}
+                  <div className="space-y-1 relative" ref={sessionRef}>
+                    <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">Session</label>
+                    <button 
+                      type="button"
+                      onClick={() => setShowSessionDropdown(!showSessionDropdown)}
+                      className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-[11px] font-black text-slate-900 focus:outline-none flex items-center justify-between"
+                    >
+                      <span className="truncate">{session || '選擇時段'}</span>
+                      <ChevronDown size={14} className={`text-slate-400 transition-transform ${showSessionDropdown ? 'rotate-180' : ''}`} />
+                    </button>
+
+                    {showSessionDropdown && (
+                      <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-[110] max-h-56 overflow-hidden flex flex-col">
+                        {!isAddingNewSession ? (
+                          <>
+                            <div className="overflow-y-auto max-h-40">
+                              {settings.frequentSessions.map(s => (
+                                <button 
+                                  key={s} 
+                                  type="button" 
+                                  onClick={() => {setSession(s); setShowSessionDropdown(false);}} 
+                                  className={`w-full text-left px-3 py-2.5 text-[10px] font-black hover:bg-slate-50 transition-colors flex items-center justify-between ${session === s ? 'text-blue-600 bg-blue-50/50' : 'text-slate-700'}`}
+                                >
+                                  {s}
+                                  {session === s && <Check size={12} />}
+                                </button>
+                              ))}
+                            </div>
+                            <button 
+                              type="button"
+                              onClick={() => setIsAddingNewSession(true)}
+                              className="w-full text-left px-3 py-3 text-[10px] font-black text-blue-600 border-t border-slate-100 hover:bg-blue-50 flex items-center gap-2"
+                            >
+                              <Plus size={12} strokeWidth={3} /> 新增自定義時段
+                            </button>
+                          </>
+                        ) : (
+                          <div className="p-2 animate-in fade-in slide-in-from-top-1 bg-blue-50/30">
+                            <div className="flex gap-1.5 items-center">
+                              <input 
+                                autoFocus 
+                                type="text" 
+                                placeholder="例如: 凌晨盤" 
+                                value={newSessionValue}
+                                onChange={(e) => setNewSessionValue(e.target.value)}
+                                onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddNewSession())}
+                                className="min-w-0 flex-1 bg-white border border-blue-200 rounded-lg py-1.5 px-2 text-[10px] font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                              />
+                              <button 
+                                type="button" 
+                                onClick={handleAddNewSession}
+                                className="flex-shrink-0 p-1.5 bg-emerald-500 text-white rounded-lg active:scale-90 transition-all shadow-sm"
+                              >
+                                <Check size={16} strokeWidth={3} />
+                              </button>
+                              <button 
+                                type="button" 
+                                onClick={() => setIsAddingNewSession(false)}
+                                className="flex-shrink-0 p-1.5 bg-slate-200 text-slate-500 rounded-lg active:scale-90 transition-all"
+                              >
+                                <X size={16} strokeWidth={3} />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
-              ) : (
-                <label className="w-full py-12 border-2 border-dashed border-slate-200 rounded-[2rem] flex flex-col items-center justify-center hover:bg-slate-50 hover:border-blue-300 transition-all cursor-pointer group">
-                  <div className="p-3 bg-blue-50 rounded-full mb-2 group-hover:scale-110 transition-transform"><ImageIcon size={20} className="text-blue-500" /></div>
-                  <span className="text-[9px] font-black text-blue-900/30 uppercase tracking-widest">上傳截圖</span>
-                  <input type="file" multiple accept="image/*" onChange={(e) => handleFiles(e.target.files)} className="hidden" />
+
+                <div className="space-y-2">
+                  <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">Execution Time</label>
+                  <div className="flex items-center gap-2">
+                    <input required type={useTime ? "datetime-local" : "date"} value={useTime ? dateTimeValue : dateValue} onChange={(e) => useTime ? setDateTimeValue(e.target.value) : setDateValue(e.target.value)} className="flex-1 bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-[11px] font-black text-slate-900 focus:outline-none mono" />
+                    <button type="button" onClick={() => setUseTime(!useTime)} className={`p-2.5 rounded-xl transition-colors ${useTime ? 'bg-blue-600 text-white' : 'bg-slate-200 text-blue-900/40'}`}><Clock size={16} /></button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">Side</label>
+                    <div className="flex gap-1 p-1 bg-white rounded-xl border border-slate-200">
+                      <button type="button" onClick={() => setSide('LONG')} className={`flex-1 py-1.5 rounded-lg text-[10px] font-black ${side === 'LONG' ? 'bg-emerald-500 text-white shadow-sm' : 'text-blue-900/40'}`}>LONG</button>
+                      <button type="button" onClick={() => setSide('SHORT')} className={`flex-1 py-1.5 rounded-lg text-[10px] font-black ${side === 'SHORT' ? 'bg-rose-500 text-white shadow-sm' : 'text-blue-900/40'}`}>SHORT</button>
+                    </div>
+                  </div>
+                  
+                  {/* 複合式 RR Ratio 輸入選單 */}
+                  <div className="space-y-1 relative" ref={rrRef}>
+                    <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">RR Ratio</label>
+                    <div className="relative">
+                      <input 
+                        required 
+                        type="number" 
+                        step="0.1" 
+                        placeholder="2.0" 
+                        value={rrRatio} 
+                        onChange={(e) => setRrRatio(e.target.value)} 
+                        className="w-full bg-white border border-slate-200 rounded-xl py-2.5 pl-3 pr-10 text-[11px] font-black text-slate-900 focus:outline-none mono" 
+                      />
+                      <button 
+                        type="button"
+                        onClick={() => setShowRrDropdown(!showRrDropdown)}
+                        className="absolute right-0 top-0 bottom-0 px-2 text-slate-400 hover:text-blue-600 transition-colors"
+                      >
+                        <ChevronDown size={14} className={`transition-transform ${showRrDropdown ? 'rotate-180' : ''}`} />
+                      </button>
+                    </div>
+
+                    {showRrDropdown && (
+                      <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-[110] max-h-56 overflow-hidden flex flex-col">
+                        {!isAddingNewRr ? (
+                          <>
+                            <div className="overflow-y-auto max-h-40">
+                              {settings.frequentRrRatios.map(r => (
+                                <button 
+                                  key={r} 
+                                  type="button" 
+                                  onClick={() => {setRrRatio(r.toString()); setShowRrDropdown(false);}} 
+                                  className={`w-full text-left px-3 py-2.5 text-[10px] font-black hover:bg-slate-50 transition-colors flex items-center justify-between ${rrRatio === r.toString() ? 'text-blue-600 bg-blue-50/50' : 'text-slate-700'}`}
+                                >
+                                  {r}R
+                                  {rrRatio === r.toString() && <Check size={12} />}
+                                </button>
+                              ))}
+                            </div>
+                            <button 
+                              type="button"
+                              onClick={() => setIsAddingNewRr(true)}
+                              className="w-full text-left px-3 py-3 text-[10px] font-black text-blue-600 border-t border-slate-100 hover:bg-blue-50 flex items-center gap-2"
+                            >
+                              <Plus size={12} strokeWidth={3} /> 新增常用盈虧比
+                            </button>
+                          </>
+                        ) : (
+                          <div className="p-2 animate-in fade-in slide-in-from-top-1 bg-blue-50/30">
+                            <div className="flex gap-1.5 items-center">
+                              <input 
+                                autoFocus 
+                                type="number" 
+                                step="0.1"
+                                placeholder="例如: 2.5" 
+                                value={newRrValue}
+                                onChange={(e) => setNewRrValue(e.target.value)}
+                                onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddNewRr())}
+                                className="min-w-0 flex-1 bg-white border border-blue-200 rounded-lg py-1.5 px-2 text-[10px] font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                              />
+                              <button 
+                                type="button" 
+                                onClick={handleAddNewRr}
+                                className="flex-shrink-0 p-1.5 bg-emerald-500 text-white rounded-lg active:scale-90 transition-all shadow-sm"
+                              >
+                                <Check size={16} strokeWidth={3} />
+                              </button>
+                              <button 
+                                type="button" 
+                                onClick={() => setIsAddingNewRr(false)}
+                                className="flex-shrink-0 p-1.5 bg-slate-200 text-slate-500 rounded-lg active:scale-90 transition-all"
+                              >
+                                <X size={16} strokeWidth={3} />
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">P&L ($)</label>
+                  <input required type="number" step="0.01" placeholder="0.00" value={pnl} onChange={(e) => setPnl(e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-[11px] font-black text-slate-900 focus:outline-none mono" />
+                </div>
+              </div>
+
+              {/* Tags Selection Section */}
+              <div className="space-y-2">
+                <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1 flex items-center gap-1.5">
+                  <TagIcon size={10} /> Strategy Tags
                 </label>
-              )}
+                <div className="p-4 bg-slate-50 border border-slate-100 rounded-[1.5rem]">
+                  <div className="flex flex-wrap gap-1.5">
+                    {settings?.frequentTags && settings.frequentTags.length > 0 ? (
+                      settings.frequentTags.map(tag => (
+                        <button
+                          key={tag}
+                          type="button"
+                          onClick={() => toggleTag(tag)}
+                          className={`px-2.5 py-1.5 rounded-lg text-[9px] font-black transition-all border ${
+                            selectedTags.includes(tag)
+                              ? 'bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-100'
+                              : 'bg-white border-slate-200 text-blue-900/40 hover:border-blue-300'
+                          }`}
+                        >
+                          #{tag}
+                        </button>
+                      ))
+                    ) : (
+                      <span className="text-[9px] font-black text-blue-900/20 uppercase tracking-widest">無預設標籤，請在設定中新增</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">Notes</label>
+                <textarea rows={3} placeholder="寫下你的交易想法..." value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 text-[11px] text-slate-900 focus:outline-none resize-none font-bold" />
+              </div>
+
+              <div className="space-y-6 pt-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className="w-2 h-5 bg-blue-600 rounded-full"></div>
+                    <h3 className="text-[11px] font-black text-slate-900 uppercase tracking-widest flex items-center gap-2">
+                      <ImageIcon size={14} className="text-blue-500" /> Chart Evidence
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <label className="flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all cursor-pointer active:scale-95">
+                      <Plus size={14} strokeWidth={3} /> Add Chart
+                      <input type="file" multiple accept="image/*" className="hidden" onChange={(e) => handleFiles(e.target.files)} />
+                    </label>
+                    {images.length > 1 && (
+                      <div className="px-3 py-1 bg-slate-100 rounded-lg text-[10px] font-black text-blue-900/70 mono tracking-tighter">
+                        {activeImageIndex + 1} OF {images.length}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {images.length > 0 ? (
+                  <div className="space-y-8">
+                    <div className="relative group/carousel">
+                      {/* 卡片輪播區域 - 改為自適應高度 */}
+                      <div 
+                        className="relative overflow-hidden w-full touch-pan-y cursor-grab active:cursor-grabbing min-h-[200px]"
+                        onTouchStart={onTouchStart}
+                        onTouchMove={onTouchMove}
+                        onTouchEnd={onTouchEnd}
+                        onMouseDown={onTouchStart}
+                        onMouseMove={onTouchMove}
+                        onMouseUp={onTouchEnd}
+                        onMouseLeave={onTouchEnd}
+                      >
+                        <div 
+                          className="flex w-full transition-transform duration-500 ease-out pointer-events-none"
+                          style={{ transform: `translateX(-${activeImageIndex * 100}%)` }}
+                        >
+                          {images.map((img, idx) => (
+                            <div key={idx} className="min-w-full flex items-center justify-center relative p-1">
+                              {/* 圖框容器：自適應圖片大小 */}
+                              <div className="relative bg-slate-950 border border-slate-200 rounded-[2rem] shadow-2xl overflow-hidden pointer-events-auto">
+                                <img 
+                                  src={img.data} 
+                                  className="max-w-full h-auto max-h-[70vh] block object-scale-down select-none" 
+                                  alt={`Evidence ${idx + 1}`} 
+                                  draggable={false}
+                                />
+                                {/* 放大按鈕 */}
+                                <button 
+                                  type="button"
+                                  onClick={() => setIsLightboxOpen(true)}
+                                  className="absolute top-4 right-4 p-2.5 bg-black/40 backdrop-blur-md text-white/60 hover:text-white hover:bg-black/60 rounded-full transition-all border border-white/10 opacity-0 group-hover/carousel:opacity-100 z-10"
+                                >
+                                  <Maximize2 size={18} />
+                                </button>
+                                {/* 刪除按鈕 */}
+                                <button 
+                                  type="button" 
+                                  onClick={(e) => { e.stopPropagation(); removeImage(idx); }} 
+                                  className="absolute top-4 left-4 p-2.5 bg-rose-500/80 hover:bg-rose-600 text-white rounded-xl shadow-lg backdrop-blur-sm opacity-0 group-hover/carousel:opacity-100 transition-all active:scale-90 z-20"
+                                >
+                                  <Trash2 size={16} strokeWidth={2.5} />
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* 導航點 */}
+                        {images.length > 1 && (
+                          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-2 p-2 bg-black/20 backdrop-blur-md rounded-full z-10">
+                            {images.map((_, idx) => (
+                              <div 
+                                key={idx} 
+                                onClick={(e) => { e.stopPropagation(); setActiveImageIndex(idx); }}
+                                className={`h-1.5 rounded-full transition-all cursor-pointer ${idx === activeImageIndex ? 'w-10 bg-white shadow-[0_0_10px_rgba(255,255,255,0.5)]' : 'w-2 bg-white/30 hover:bg-white/50'}`}
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* 圖片描述編輯 */}
+                      <div className="mt-8">
+                        {isEditingDescription ? (
+                          <div className="flex flex-col gap-3 animate-in fade-in slide-in-from-top-4 bg-blue-50/50 p-6 rounded-3xl border border-blue-100">
+                            <div className="flex items-center justify-between mb-1">
+                               <span className="text-[10px] font-black text-blue-600 uppercase tracking-widest">Editing Annotation for Chart #{activeImageIndex + 1}</span>
+                               <button type="button" onClick={() => setIsEditingDescription(false)} className="text-blue-400 hover:text-blue-600 transition-colors"><X size={14}/></button>
+                            </div>
+                            <textarea 
+                              autoFocus
+                              rows={4}
+                              value={currentImage?.description || ''} 
+                              onChange={(e) => updateImageDescription(activeImageIndex, e.target.value)}
+                              className="w-full bg-white border border-blue-200 rounded-2xl px-5 py-4 text-xs font-bold focus:outline-none focus:ring-4 focus:ring-blue-500/10 resize-none shadow-sm"
+                              placeholder="為此截圖添加具體描述..."
+                            />
+                            <button 
+                              type="button"
+                              onClick={() => setIsEditingDescription(false)} 
+                              className="self-end px-6 py-2 bg-blue-600 text-white rounded-xl text-[11px] font-black uppercase shadow-xl shadow-blue-200 hover:bg-blue-700 active:scale-95 transition-all"
+                            >
+                              Save Changes
+                            </button>
+                          </div>
+                        ) : (
+                          <div 
+                            onClick={() => setIsEditingDescription(true)} 
+                            className="group flex flex-col gap-3 bg-slate-50/50 p-6 rounded-[2rem] border-2 border-transparent hover:border-blue-100 hover:bg-white transition-all cursor-pointer shadow-sm"
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                <AlignLeft size={12} className="text-blue-900/60 group-hover:text-blue-500 transition-colors" />
+                                <span className="text-[9px] font-black text-blue-900/70 uppercase tracking-widest">Chart Analysis & Remarks</span>
+                              </div>
+                              <div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-all text-blue-500">
+                                 <Edit2 size={10} /><span className="text-[8px] font-black uppercase">Edit Note</span>
+                              </div>
+                            </div>
+                            <p className={`text-[11px] font-black uppercase tracking-tight leading-relaxed whitespace-pre-wrap ${currentImage?.description ? 'text-blue-900/80' : 'text-blue-900/50 italic'}`}>
+                              {currentImage?.description || 'Click to add specific notes for this chart screenshot...'}
+                            </p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <label className="w-full py-20 bg-slate-50 border border-dashed border-slate-200 rounded-[3rem] flex flex-col items-center justify-center text-blue-900/50 hover:bg-slate-100 hover:border-blue-300 transition-all cursor-pointer group">
+                    <div className="p-4 bg-blue-50 rounded-full mb-3 group-hover:scale-110 transition-transform"><ImageIcon size={48} strokeWidth={1} className="text-blue-500" /></div>
+                    <span className="text-[11px] font-black uppercase tracking-[0.3em]">點擊或拖拽上傳交易截圖</span>
+                    <input type="file" multiple accept="image/*" onChange={(e) => handleFiles(e.target.files)} className="hidden" />
+                  </label>
+                )}
+              </div>
             </div>
-          </div>
-          <button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black text-[11px] tracking-widest py-4 rounded-2xl shadow-xl shadow-blue-200 transition-all flex items-center justify-center gap-2 uppercase">
-            <Check size={18} strokeWidth={3} /> 保存交易
-          </button>
-        </form>
+            <button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black text-[11px] tracking-widest py-4 rounded-2xl shadow-xl shadow-blue-200 transition-all flex items-center justify-center gap-2 uppercase">
+              <Check size={18} strokeWidth={3} />保存這筆交易
+            </button>
+          </form>
+        </div>
       </div>
-    </div>
+
+      {/* Lightbox for Image Preview - Moved outside main container to fix centering issues */}
+      {isLightboxOpen && currentImage && (
+        <div 
+          className="fixed top-0 left-0 w-full h-full z-[300] bg-black/98 flex items-center justify-center animate-in fade-in duration-500"
+          style={{ position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh' }}
+        >
+          <div className="absolute top-0 left-0 right-0 p-8 flex justify-between items-start z-10 pointer-events-none">
+            <div className="flex flex-col pointer-events-auto">
+              <span className="text-white font-black text-lg tracking-tighter mono uppercase">{symbol || 'PREVIEW'}</span>
+              <span className="text-white/40 text-[10px] font-black uppercase tracking-[0.2em]">Evidence {activeImageIndex + 1} OF {images.length}</span>
+            </div>
+            <button 
+              onClick={(e) => { e.stopPropagation(); setIsLightboxOpen(false); }}
+              className="w-14 h-14 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-all border border-white/20 pointer-events-auto"
+            >
+              <X size={28} strokeWidth={2.5} />
+            </button>
+          </div>
+          <div 
+            className="w-full h-full flex items-center justify-center p-4"
+            onClick={() => setIsLightboxOpen(false)}
+          >
+            <img 
+              src={currentImage.data} 
+              className="max-w-full max-h-full object-contain shadow-[0_0_100px_rgba(0,0,0,0.5)] animate-in zoom-in duration-300 pointer-events-auto" 
+              alt="Full Screen Chart Preview" 
+              onClick={(e) => e.stopPropagation()}
+            />
+          </div>
+        </div>
+      )}
+    </>
   );
 };
 
