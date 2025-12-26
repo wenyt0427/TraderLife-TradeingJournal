@@ -163,7 +163,7 @@ const App: React.FC = () => {
         </div>
       </header>
 
-      <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 pt-16 pb-24">
+      <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 pt-16 pb-32">
         {activeView === 'CALENDAR' && (
           <div className="mb-8 pt-4 flex flex-col items-center animate-in fade-in slide-in-from-top-4 duration-700">
             <div className="relative mb-4">
@@ -244,24 +244,54 @@ const App: React.FC = () => {
         </div>
       </main>
 
-      <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 w-full px-4">
-        <nav className="floating-nav rounded-[2.5rem] flex items-center justify-between p-1.5 max-w-md mx-auto bg-white/90 backdrop-blur-xl border border-white shadow-2xl">
-          <button onClick={() => { setActiveView('CALENDAR'); setSelectedDateKey(null); }} className={`flex-1 h-11 rounded-[2rem] flex flex-col items-center justify-center gap-0.5 transition-all ${activeView === 'CALENDAR' ? `${themeBg} text-white shadow-lg` : 'text-blue-900/70'}`}>
-            <Calendar size={16} /><span className="text-[7px] font-bold uppercase">首頁</span>
+      {/* 固定於最下方的導航欄 */}
+      <div className="fixed bottom-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-2xl border-t border-slate-200 shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.08)]">
+        <div className="max-w-md mx-auto px-4 pt-2 pb-8 flex items-center justify-between">
+          <button 
+            onClick={() => { setActiveView('CALENDAR'); setSelectedDateKey(null); }} 
+            className={`flex-1 flex flex-col items-center justify-center gap-1 py-1 transition-all ${activeView === 'CALENDAR' ? themeText : 'text-slate-400'}`}
+          >
+            <Calendar size={20} strokeWidth={activeView === 'CALENDAR' ? 2.5 : 2} />
+            <span className="text-[9px] font-black uppercase tracking-tighter">首頁</span>
+            {activeView === 'CALENDAR' && <div className={`w-1 h-1 rounded-full ${themeBg} mt-0.5`}></div>}
           </button>
-          <button onClick={() => setActiveView('CATEGORIES')} className={`flex-1 h-11 rounded-[2rem] flex flex-col items-center justify-center gap-0.5 transition-all ${activeView === 'CATEGORIES' ? `${themeBg} text-white shadow-lg` : 'text-blue-900/70'}`}>
-            <Shapes size={16} /><span className="text-[7px] font-bold uppercase">分類</span>
+          
+          <button 
+            onClick={() => setActiveView('CATEGORIES')} 
+            className={`flex-1 flex flex-col items-center justify-center gap-1 py-1 transition-all ${activeView === 'CATEGORIES' ? themeText : 'text-slate-400'}`}
+          >
+            <Shapes size={20} strokeWidth={activeView === 'CATEGORIES' ? 2.5 : 2} />
+            <span className="text-[9px] font-black uppercase tracking-tighter">分類</span>
+            {activeView === 'CATEGORIES' && <div className={`w-1 h-1 rounded-full ${themeBg} mt-0.5`}></div>}
           </button>
-          <div className="px-1.5">
-            <button onClick={() => setIsAddModalOpen(true)} className={`w-11 h-11 ${appMode === 'JOURNAL' ? 'bg-slate-900' : 'bg-indigo-900'} rounded-full flex items-center justify-center text-white hover:${themeBg} transition-all shadow-xl`}><Plus size={20} strokeWidth={3} /></button>
+          
+          <div className="flex-1 flex justify-center -mt-8">
+            <button 
+              onClick={() => setIsAddModalOpen(true)} 
+              className={`w-14 h-14 ${appMode === 'JOURNAL' ? 'bg-slate-900' : 'bg-indigo-900'} rounded-full flex items-center justify-center text-white shadow-2xl hover:scale-110 active:scale-90 transition-all border-4 border-white`}
+            >
+              <Plus size={28} strokeWidth={3} />
+            </button>
           </div>
-          <button onClick={() => setActiveView('ANALYTICS')} className={`flex-1 h-11 rounded-[2rem] flex flex-col items-center justify-center gap-0.5 transition-all ${activeView === 'ANALYTICS' ? `${themeBg} text-white shadow-lg` : 'text-blue-900/70'}`}>
-            <BarChart3 size={16} /><span className="text-[7px] font-bold uppercase">分析</span>
+          
+          <button 
+            onClick={() => setActiveView('ANALYTICS')} 
+            className={`flex-1 flex flex-col items-center justify-center gap-1 py-1 transition-all ${activeView === 'ANALYTICS' ? themeText : 'text-slate-400'}`}
+          >
+            <BarChart3 size={20} strokeWidth={activeView === 'ANALYTICS' ? 2.5 : 2} />
+            <span className="text-[9px] font-black uppercase tracking-tighter">分析</span>
+            {activeView === 'ANALYTICS' && <div className={`w-1 h-1 rounded-full ${themeBg} mt-0.5`}></div>}
           </button>
-          <button onClick={() => setActiveView('SETTINGS')} className={`flex-1 h-11 rounded-[2rem] flex flex-col items-center justify-center gap-0.5 transition-all ${activeView === 'SETTINGS' ? `${themeBg} text-white shadow-lg` : 'text-blue-900/70'}`}>
-            <SettingsIcon size={16} /><span className="text-[7px] font-bold uppercase">設定</span>
+          
+          <button 
+            onClick={() => setActiveView('SETTINGS')} 
+            className={`flex-1 flex flex-col items-center justify-center gap-1 py-1 transition-all ${activeView === 'SETTINGS' ? themeText : 'text-slate-400'}`}
+          >
+            <SettingsIcon size={20} strokeWidth={activeView === 'SETTINGS' ? 2.5 : 2} />
+            <span className="text-[9px] font-black uppercase tracking-tighter">設定</span>
+            {activeView === 'SETTINGS' && <div className={`w-1 h-1 rounded-full ${themeBg} mt-0.5`}></div>}
           </button>
-        </nav>
+        </div>
       </div>
 
       {isAddModalOpen && <AddTradeModal onClose={() => setIsAddModalOpen(false)} onSave={handleAddTrade} settings={settings} />}
