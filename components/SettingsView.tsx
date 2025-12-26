@@ -1,11 +1,18 @@
+
 import React, { useState } from 'react';
 import { UserSettings } from '../types';
-import { Plus, X, Box, Target, ChevronDown, Eye, EyeOff, Clock, Calendar as CalendarIcon, Tag as TagIcon, MapPin, PenTool, Settings as SettingsIcon } from 'lucide-react';
+import { Plus, X, Box, Target, ChevronDown, Eye, EyeOff, Clock, Calendar as CalendarIcon, Tag as TagIcon, MapPin, PenTool, Settings as SettingsIcon, AlertCircle, Trash2 } from 'lucide-react';
 
 interface SettingsViewProps {
   settings: UserSettings;
   onUpdateSettings: (settings: UserSettings) => void;
 }
+
+type DeleteConfirmState = {
+  type: 'symbol' | 'rr' | 'tag' | 'session';
+  value: string | number;
+  label: string;
+} | null;
 
 const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSettings }) => {
   const [isMainGroupExpanded, setIsMainGroupExpanded] = useState(false);
@@ -16,13 +23,15 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSettings 
   const [newTag, setNewTag] = useState('');
   const [newSession, setNewSession] = useState('');
 
+  // 刪除確認狀態
+  const [confirmDelete, setConfirmDelete] = useState<DeleteConfirmState>(null);
+
   const addSymbol = () => {
     if (!newSymbol) return;
     const upper = newSymbol.toUpperCase();
     if (!settings.frequentSymbols.includes(upper)) onUpdateSettings({ ...settings, frequentSymbols: [...settings.frequentSymbols, upper] });
     setNewSymbol('');
   };
-  const removeSymbol = (symbol: string) => onUpdateSettings({ ...settings, frequentSymbols: settings.frequentSymbols.filter(s => s !== symbol) });
 
   const addRr = () => {
     const val = parseFloat(newRr);
@@ -30,26 +39,49 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSettings 
     if (!settings.frequentRrRatios.includes(val)) onUpdateSettings({ ...settings, frequentRrRatios: [...settings.frequentRrRatios, val].sort((a, b) => a - b) });
     setNewRr('');
   };
-  const removeRr = (rr: number) => onUpdateSettings({ ...settings, frequentRrRatios: settings.frequentRrRatios.filter(r => r !== rr) });
 
   const addTag = () => {
     if (!newTag) return;
     if (!settings.frequentTags.includes(newTag)) onUpdateSettings({ ...settings, frequentTags: [...settings.frequentTags, newTag] });
     setNewTag('');
   };
-  const removeTag = (tag: string) => onUpdateSettings({ ...settings, frequentTags: settings.frequentTags.filter(t => t !== tag) });
 
   const addSession = () => {
     if (!newSession) return;
     if (!settings.frequentSessions.includes(newSession)) onUpdateSettings({ ...settings, frequentSessions: [...settings.frequentSessions, newSession] });
     setNewSession('');
   };
-  const removeSession = (session: string) => onUpdateSettings({ ...settings, frequentSessions: settings.frequentSessions.filter(s => s !== session) });
+
+  // 實際執行刪除的邏輯
+  const executeDelete = () => {
+    if (!confirmDelete) return;
+
+    const { type, value } = confirmDelete;
+    let newSettings = { ...settings };
+
+    switch (type) {
+      case 'symbol':
+        newSettings.frequentSymbols = settings.frequentSymbols.filter(s => s !== value);
+        break;
+      case 'rr':
+        newSettings.frequentRrRatios = settings.frequentRrRatios.filter(r => r !== value);
+        break;
+      case 'tag':
+        newSettings.frequentTags = settings.frequentTags.filter(t => t !== value);
+        break;
+      case 'session':
+        newSettings.frequentSessions = settings.frequentSessions.filter(s => s !== value);
+        break;
+    }
+
+    onUpdateSettings(newSettings);
+    setConfirmDelete(null);
+  };
 
   const toggleSection = (section: string) => setExpandedSection(expandedSection === section ? null : section);
 
   return (
-    <div className="space-y-3 pb-24">
+    <div className="space-y-3 pb-24 relative">
       {/* 主要設定分組：新增交易設定 */}
       <div className="glass-card rounded-[1.5rem] shadow-sm border border-slate-100 overflow-hidden">
         <button 
@@ -127,7 +159,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSettings 
                 <div className="flex flex-wrap gap-1.5">
                   {settings.frequentSessions.map(s => (
                     <span key={s} className="flex items-center gap-1.5 px-2 py-1 bg-blue-50 border border-blue-100 text-blue-900 rounded-lg text-[8px] font-black">
-                      {s}<X size={10} className="text-blue-500 hover:text-rose-500 cursor-pointer" onClick={() => removeSession(s)} />
+                      {s}<X size={10} className="text-blue-500 hover:text-rose-500 cursor-pointer" onClick={() => setConfirmDelete({ type: 'session', value: s, label: `時段 "${s}"` })} />
                     </span>
                   ))}
                 </div>
@@ -151,7 +183,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSettings 
                 <div className="flex flex-wrap gap-1.5">
                   {settings.frequentTags.map(tag => (
                     <span key={tag} className="flex items-center gap-1.5 px-2 py-1 bg-slate-50 border border-slate-100 rounded-lg text-[8px] font-black text-blue-900/80">
-                      {tag}<X size={10} className="text-blue-500 hover:text-rose-500 cursor-pointer" onClick={() => removeTag(tag)} />
+                      {tag}<X size={10} className="text-blue-500 hover:text-rose-500 cursor-pointer" onClick={() => setConfirmDelete({ type: 'tag', value: tag, label: `標籤 #${tag}` })} />
                     </span>
                   ))}
                 </div>
@@ -175,7 +207,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSettings 
                 <div className="flex flex-wrap gap-1.5">
                   {settings.frequentSymbols.map(s => (
                     <span key={s} className="flex items-center gap-1.5 px-2 py-1 bg-slate-50 border border-slate-100 rounded-lg text-[8px] font-black text-blue-900/80 mono">
-                      {s}<X size={10} className="text-blue-500 hover:text-rose-500 cursor-pointer" onClick={() => removeSymbol(s)} />
+                      {s}<X size={10} className="text-blue-500 hover:text-rose-500 cursor-pointer" onClick={() => setConfirmDelete({ type: 'symbol', value: s, label: `標的 ${s}` })} />
                     </span>
                   ))}
                 </div>
@@ -199,7 +231,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSettings 
                 <div className="flex flex-wrap gap-1.5">
                   {settings.frequentRrRatios.map(rr => (
                     <span key={rr} className="flex items-center gap-1.5 px-2 py-1 bg-emerald-50 border border-emerald-100 text-emerald-700 rounded-lg text-[8px] font-black mono">
-                      {rr}R<X size={10} className="text-emerald-500 hover:text-emerald-700 cursor-pointer" onClick={() => removeRr(rr)} />
+                      {rr}R<X size={10} className="text-emerald-500 hover:text-emerald-700 cursor-pointer" onClick={() => setConfirmDelete({ type: 'rr', value: rr, label: `盈虧比 ${rr}R` })} />
                     </span>
                   ))}
                 </div>
@@ -216,6 +248,35 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSettings 
       <div className="flex items-center justify-center pt-10 text-blue-900/40">
         <SettingsIcon size={32} />
       </div>
+
+      {/* 刪除確認對話框 */}
+      {confirmDelete && (
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-md animate-in fade-in duration-300">
+          <div className="w-full max-w-xs bg-white rounded-[2rem] border border-slate-200 shadow-2xl p-6 flex flex-col items-center text-center animate-in zoom-in duration-300">
+            <div className="w-16 h-16 bg-rose-50 text-rose-500 rounded-full flex items-center justify-center mb-4">
+              <AlertCircle size={32} />
+            </div>
+            <h3 className="text-lg font-black text-slate-900 tracking-tight mb-2">確認要刪除嗎？</h3>
+            <p className="text-[11px] font-bold text-slate-500 mb-6 leading-relaxed">
+              您即將刪除 <span className="text-blue-600 font-black">{confirmDelete.label}</span>。<br />此操作無法撤銷。
+            </p>
+            <div className="w-full flex flex-col gap-2">
+              <button 
+                onClick={executeDelete}
+                className="w-full py-3.5 bg-rose-500 text-white font-black text-[11px] uppercase tracking-widest rounded-xl shadow-lg shadow-rose-100 active:scale-95 transition-all flex items-center justify-center gap-2"
+              >
+                <Trash2 size={16} strokeWidth={2.5} /> 確認刪除
+              </button>
+              <button 
+                onClick={() => setConfirmDelete(null)}
+                className="w-full py-3.5 bg-slate-100 text-slate-500 font-black text-[11px] uppercase tracking-widest rounded-xl hover:bg-slate-200 active:scale-95 transition-all"
+              >
+                取消
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
