@@ -29,6 +29,7 @@ const INITIAL_EXAMPLES: Trade[] = [
     date: new Date(new Date().setDate(new Date().getDate() - 1)).toISOString(),
     symbol: 'BTCUSDT',
     side: 'LONG',
+    status: 'CLOSED',
     strategy: 'High Volume Breakout',
     session: '美盤 (NY)',
     pnl: 1520,
@@ -42,6 +43,7 @@ const INITIAL_EXAMPLES: Trade[] = [
     date: new Date(new Date().setDate(new Date().getDate() - 2)).toISOString(),
     symbol: 'ETHUSDT',
     side: 'SHORT',
+    status: 'CLOSED',
     strategy: 'Fakeout SFP',
     session: '歐盤 (London)',
     pnl: -450,
@@ -121,7 +123,13 @@ const App: React.FC = () => {
     setSelectedTrade(updatedTrade);
   };
 
-  const totalPnl = trades.reduce((sum, t) => sum + (t.pnl || 0), 0);
+  const totalPnl = useMemo(() => {
+    return trades.reduce((sum, t) => {
+      if (t.status === 'OPEN') return sum;
+      return sum + (t.pnl || 0);
+    }, 0);
+  }, [trades]);
+
   const tradesForSelectedDay = useMemo(() => {
     if (!selectedDateKey) return [];
     return trades.filter(t => new Date(t.date).toDateString() === selectedDateKey);
@@ -225,8 +233,8 @@ const App: React.FC = () => {
                         <div key={trade.id} onClick={() => setSelectedTrade(trade)} className="group bg-white border border-slate-200/60 rounded-[1.5rem] p-4 cursor-pointer hover:shadow-lg transition-all duration-300 flex flex-col gap-3 overflow-hidden">
                           <div className="flex justify-between items-center">
                               <span className="font-extrabold text-slate-900 mono text-base uppercase tracking-tight">{trade.symbol}</span>
-                              <span className={`font-black mono text-sm ${trade.pnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
-                                {isPrivacyActive ? '••••' : `$${Math.abs(trade.pnl).toLocaleString()}`}
+                              <span className={`font-black mono text-sm ${trade.status === 'OPEN' ? 'text-blue-400' : trade.pnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+                                {trade.status === 'OPEN' ? 'OPEN' : isPrivacyActive ? '••••' : `$${Math.abs(trade.pnl).toLocaleString()}`}
                               </span>
                           </div>
                           <div className="flex flex-wrap gap-1">

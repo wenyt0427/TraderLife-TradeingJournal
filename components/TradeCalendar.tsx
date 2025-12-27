@@ -1,6 +1,7 @@
+
 import React, { useMemo, useState } from 'react';
 import { Trade, DayStats, UserSettings, CalendarLayout } from '../types';
-import { ChevronLeft, ChevronRight, LayoutGrid, List, ChevronDown, Filter, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LayoutGrid, List, ChevronDown, Filter, X, Triangle, AlertTriangle } from 'lucide-react';
 
 interface TradeCalendarProps {
   trades: Trade[];
@@ -62,10 +63,15 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
       const d = new Date(trade.date);
       const dateKey = d.toDateString();
       if (!stats[dateKey]) {
-        stats[dateKey] = { date: dateKey, totalPnl: 0, totalRr: 0, tradeCount: 0, symbols: new Set() };
+        stats[dateKey] = { date: dateKey, totalPnl: 0, totalRr: 0, tradeCount: 0, openTradeCount: 0, symbols: new Set() };
       }
-      stats[dateKey].totalPnl += trade.pnl;
-      stats[dateKey].totalRr += trade.rrRatio;
+      
+      if (trade.status === 'OPEN') {
+        stats[dateKey].openTradeCount += 1;
+      } else {
+        stats[dateKey].totalPnl += trade.pnl;
+        stats[dateKey].totalRr += trade.rrRatio;
+      }
       stats[dateKey].tradeCount += 1;
       stats[dateKey].symbols.add(trade.symbol);
     });
@@ -130,7 +136,8 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
         }
       }
 
-      const avgRr = dayStats ? (dayStats.totalRr / dayStats.tradeCount).toFixed(1) : null;
+      const closedTradeCount = dayStats ? (dayStats.tradeCount - dayStats.openTradeCount) : 0;
+      const avgRr = dayStats && closedTradeCount > 0 ? (dayStats.totalRr / closedTradeCount).toFixed(1) : null;
 
       days.push(
         <div 
@@ -149,13 +156,25 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
           </div>
 
           {dayStats ? (
-            <div className="flex-1 flex flex-col items-center justify-center w-full">
-              <div className={`text-[8px] font-black mono leading-tight ${pnlColor}`}>
-                {!isPrivacyActive && dayStats.totalPnl > 0 ? '+' : ''}{formatPnl(dayStats.totalPnl)}
-              </div>
-              <div className={`mt-0.5 px-1 py-0.5 rounded-md text-[6px] font-black mono ${rrBg}`}>
-                  {avgRr}R
-              </div>
+            <div className="flex-1 flex flex-col items-center justify-center w-full relative">
+              {dayStats.openTradeCount > 0 && (
+                <div className="absolute top-0 right-0 text-blue-600 flex items-center justify-center">
+                  <Triangle size={11} fill="currentColor" className="opacity-30" />
+                  <span className="absolute text-[6px] font-black">{dayStats.openTradeCount}</span>
+                </div>
+              )}
+              {closedTradeCount > 0 ? (
+                <>
+                  <div className={`text-[8px] font-black mono leading-tight ${pnlColor}`}>
+                    {!isPrivacyActive && dayStats.totalPnl > 0 ? '+' : ''}{formatPnl(dayStats.totalPnl)}
+                  </div>
+                  <div className={`mt-0.5 px-1 py-0.5 rounded-md text-[6px] font-black mono ${rrBg}`}>
+                      {avgRr}R
+                  </div>
+                </>
+              ) : (
+                <div className="text-[8px] font-black text-blue-400 uppercase tracking-tighter">Running</div>
+              )}
             </div>
           ) : (
             <div className="flex-1"></div>
@@ -219,8 +238,9 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
           <div className="space-y-2">
             {filteredStripTrades.map((trade) => {
               const date = new Date(trade.date);
-              const isWin = trade.pnl > 0;
-              const isLoss = trade.pnl < 0;
+              const isOpen = trade.status === 'OPEN';
+              const isWin = !isOpen && trade.pnl > 0;
+              const isLoss = !isOpen && trade.pnl < 0;
               const dateString = `${(date.getMonth() + 1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')}`;
               
               const primaryTag = trade.tags && trade.tags.length > 0 ? trade.tags[0] : (trade.strategy || 'Manual');
@@ -233,6 +253,7 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
                   className="relative bg-white border border-slate-100 rounded-[1rem] p-3.5 py-3.5 transition-all cursor-pointer hover:border-current hover:shadow-md active:scale-[0.985] group"
                 >
                   <div className={`absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full transition-all group-hover:w-[4px] ${
+                    isOpen ? 'bg-blue-400' :
                     isWin 
                     ? 'bg-emerald-500' 
                     : isLoss 
@@ -244,15 +265,21 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
                     <div className="flex flex-col gap-0.5">
                       <div className="flex items-center gap-2">
                         <span className="text-[15px] font-black text-slate-900 tracking-tight mono uppercase">{trade.symbol}</span>
-                        <span className={`px-1.5 py-0.5 rounded-md text-[7px] font-black tracking-widest uppercase ${
-                          isWin 
-                          ? 'bg-emerald-50 text-emerald-600' 
-                          : isLoss 
-                          ? 'bg-rose-50 text-rose-600' 
-                          : 'bg-slate-50 text-blue-900/70'
-                        }`}>
-                          {isWin ? 'WIN' : isLoss ? 'LOSS' : 'FLAT'}
-                        </span>
+                        {isOpen ? (
+                          <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-600 text-[7px] font-black tracking-widest uppercase">
+                            <AlertTriangle size={8} /> 持倉中
+                          </div>
+                        ) : (
+                          <span className={`px-1.5 py-0.5 rounded-md text-[7px] font-black tracking-widest uppercase ${
+                            isWin 
+                            ? 'bg-emerald-50 text-emerald-600' 
+                            : isLoss 
+                            ? 'bg-rose-50 text-rose-600' 
+                            : 'bg-slate-50 text-blue-900/70'
+                          }`}>
+                            {isWin ? 'WIN' : isLoss ? 'LOSS' : 'FLAT'}
+                          </span>
+                        )}
                       </div>
                       
                       <div className="flex items-center gap-2 text-blue-900/80 text-[10px] font-black">
@@ -264,9 +291,10 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
 
                     <div className="flex flex-col items-end gap-0.5">
                       <div className={`text-[17px] font-black mono tracking-tight leading-none ${
+                        isOpen ? 'text-blue-400' :
                         isWin ? 'text-emerald-600' : isLoss ? 'text-rose-600' : 'text-blue-900/60'
                       }`}>
-                        {isPrivacyActive ? '••••' : (trade.pnl > 0 ? '+' : '') + trade.pnl.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+                        {isOpen ? '--' : isPrivacyActive ? '••••' : (trade.pnl > 0 ? '+' : '') + trade.pnl.toLocaleString(undefined, { maximumFractionDigits: 0 })}
                       </div>
                       <div className="text-slate-700 text-[9px] font-black uppercase tracking-tight">
                         {sessionDisplay}
