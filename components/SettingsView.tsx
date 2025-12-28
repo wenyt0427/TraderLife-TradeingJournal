@@ -1,13 +1,19 @@
-
 import React, { useState } from 'react';
-import { UserSettings } from '../types';
-import { Plus, X, Box, Target, ChevronDown, Eye, EyeOff, Clock, Calendar as CalendarIcon, Tag as TagIcon, MapPin, PenTool, Settings as SettingsIcon, AlertCircle, Trash2, ShieldCheck } from 'lucide-react';
+import { 
+  EmailAuthProvider, 
+  reauthenticateWithCredential, 
+  updatePassword 
+} from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+import { auth } from '../firebase';
+import { UserSettings, UserProfile } from '../types';
+import { Plus, X, Box, Target, ChevronDown, Eye, EyeOff, Clock, Calendar as CalendarIcon, Tag as TagIcon, MapPin, PenTool, Settings as SettingsIcon, AlertCircle, Trash2, ShieldCheck, UserCircle, Key, Lock, CheckCircle2, Shield, History } from 'lucide-react';
 
 interface SettingsViewProps {
   settings: UserSettings;
   onUpdateSettings: (settings: UserSettings) => void;
   isAdmin?: boolean;
   onEnterAdmin?: () => void;
+  userProfile?: UserProfile | null;
 }
 
 type DeleteConfirmState = {
@@ -16,8 +22,9 @@ type DeleteConfirmState = {
   label: string;
 } | null;
 
-const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSettings, isAdmin, onEnterAdmin }) => {
-  const [isMainGroupExpanded, setIsMainGroupExpanded] = useState(true);
+const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSettings, isAdmin, onEnterAdmin, userProfile }) => {
+  const [isMainGroupExpanded, setIsMainGroupExpanded] = useState(false);
+  const [isAccountGroupExpanded, setIsAccountGroupExpanded] = useState(false);
   const [expandedSection, setExpandedSection] = useState<string | null>(null);
   
   const [newSymbol, setNewSymbol] = useState('');
@@ -25,6 +32,18 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSettings,
   const [newTag, setNewTag] = useState('');
   const [newSession, setNewSession] = useState('');
   const [confirmDelete, setConfirmDelete] = useState<DeleteConfirmState>(null);
+
+  // 密碼重設狀態
+  const [isResettingPassword, setIsResettingPassword] = useState(false);
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [showOldPwd, setShowOldPwd] = useState(false);
+  const [showNewPwd, setShowNewPwd] = useState(false);
+  const [showConfirmPwd, setShowConfirmPwd] = useState(false);
+  const [pwdLoading, setPwdLoading] = useState(false);
+  const [pwdError, setPwdError] = useState<string | null>(null);
+  const [pwdMessage, setPwdMessage] = useState<string | null>(null);
 
   const addSymbol = () => {
     if (!newSymbol) return;
@@ -64,8 +83,75 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSettings,
     setConfirmDelete(null);
   };
 
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPwdError(null);
+    setPwdMessage(null);
+
+    if (newPassword !== confirmNewPassword) {
+      setPwdError("新密碼與確認密碼不符。");
+      return;
+    }
+
+    if (newPassword.length < 6) {
+      setPwdError("新密碼長度至少需要 6 位數。");
+      return;
+    }
+
+    setPwdLoading(true);
+    const user = auth.currentUser;
+    if (!user || !user.email) {
+      setPwdError("用戶未登入。");
+      setPwdLoading(false);
+      return;
+    }
+
+    try {
+      const credential = EmailAuthProvider.credential(user.email, oldPassword);
+      await reauthenticateWithCredential(user, credential);
+      await updatePassword(user, newPassword);
+      setPwdMessage("密碼重設成功！");
+      setOldPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setTimeout(() => setIsResettingPassword(false), 2000);
+    } catch (error: any) {
+      if (error.code === 'auth/wrong-password') {
+        setPwdError("舊密碼錯誤。");
+      } else {
+        setPwdError(error.message || "密碼重設失敗。");
+      }
+    } finally {
+      setPwdLoading(false);
+    }
+  };
+
+  const getRemainingDays = (expiryDate: string | null) => {
+    if (!expiryDate) return "永久授權";
+    const now = new Date();
+    const expiry = new Date(expiryDate);
+    const diffTime = expiry.getTime() - now.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    if (diffDays <= 0) return "已過期";
+    return `${diffDays} 天`;
+  };
+
+  const getUsageDuration = (createdAt: string | undefined) => {
+    if (!createdAt) return "未知";
+    const now = new Date();
+    const start = new Date(createdAt);
+    const diffMs = Math.max(0, now.getTime() - start.getTime());
+    
+    const days = Math.floor(diffMs / (1000 * 60 * 60 * 24));
+    const hours = Math.floor((diffMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+    const minutes = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+    
+    return `${days}天 ${hours}時 ${minutes}分`;
+  };
+
   return (
     <div className="space-y-3 pb-24">
+      {/* 新增交易設定 (放在第一個) */}
       <div className="glass-card rounded-[1.5rem] shadow-sm border border-slate-100 overflow-hidden">
         <button onClick={() => setIsMainGroupExpanded(!isMainGroupExpanded)} className="w-full flex items-center justify-between p-5 hover:bg-slate-50/50 transition-colors">
           <div className="flex items-center gap-4">
@@ -78,7 +164,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSettings,
           <ChevronDown size={20} className={`text-blue-900/50 transition-transform duration-300 ${isMainGroupExpanded ? 'rotate-180' : ''}`} />
         </button>
 
-        <div className={`transition-all duration-300 ${isMainGroupExpanded ? 'max-h-[2000px] opacity-100 p-4 pt-0' : 'max-h-0 opacity-0'}`}>
+        <div className={`transition-all duration-300 ${isMainGroupExpanded ? 'max-h-[2000px] opacity-100 p-4 pt-0' : 'max-h-0 opacity-0 overflow-hidden'}`}>
           <div className="h-px bg-slate-50 mb-4 w-full"></div>
           <div className="space-y-3">
             <SettingSubSection id="precision" icon={<Clock size={16} />} title="時間精度" active={expandedSection === 'precision'} toggle={() => setExpandedSection(expandedSection === 'precision' ? null : 'precision')} current={settings.defaultTimePrecision === 'DATE_ONLY' ? '僅日期' : '具體時間'}>
@@ -126,8 +212,9 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSettings,
         </div>
       </div>
 
+      {/* 管理控制台 (放在第二個) */}
       {isAdmin && (
-        <div className="pt-6 border-t border-slate-100 mt-6">
+        <div className="pt-2">
           <button 
             onClick={onEnterAdmin}
             className="w-full flex items-center justify-between p-5 bg-amber-50 border border-amber-100 rounded-[1.5rem] hover:bg-amber-100/50 transition-all group"
@@ -143,6 +230,111 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSettings,
           </button>
         </div>
       )}
+
+      {/* 帳號設定區域 (放在第三個) */}
+      <div className="glass-card rounded-[1.5rem] shadow-sm border border-slate-100 overflow-hidden">
+        <button onClick={() => setIsAccountGroupExpanded(!isAccountGroupExpanded)} className="w-full flex items-center justify-between p-5 hover:bg-slate-50/50 transition-colors">
+          <div className="flex items-center gap-4">
+            <div className="p-2.5 bg-slate-900 text-white rounded-2xl shadow-lg"><UserCircle size={20} /></div>
+            <div className="text-left">
+              <h2 className="text-base font-black text-slate-900 tracking-tight">帳號設定</h2>
+              <p className="text-[9px] font-black text-blue-900/70 uppercase tracking-widest">個人權限與安全資訊</p>
+            </div>
+          </div>
+          <ChevronDown size={20} className={`text-blue-900/50 transition-transform duration-300 ${isAccountGroupExpanded ? 'rotate-180' : ''}`} />
+        </button>
+
+        <div className={`transition-all duration-300 ${isAccountGroupExpanded ? 'max-h-[1000px] opacity-100 p-4 pt-0' : 'max-h-0 opacity-0 overflow-hidden'}`}>
+          <div className="h-px bg-slate-50 mb-4 w-full"></div>
+          <div className="space-y-3">
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <Shield size={18} className="text-blue-600" />
+                <div className="text-left">
+                  <span className="block text-[8px] font-black text-slate-400 uppercase tracking-widest">目前的權限</span>
+                  <span className="text-xs font-black text-slate-900 uppercase">{userProfile?.role || 'USER'}</span>
+                </div>
+              </div>
+              <div className="text-right">
+                <span className="block text-[8px] font-black text-slate-400 uppercase tracking-widest">剩餘天數</span>
+                <span className={`text-xs font-black mono ${userProfile?.expiryDate ? 'text-blue-600' : 'text-amber-500'}`}>
+                  {getRemainingDays(userProfile?.expiryDate || null)}
+                </span>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <CalendarIcon size={18} className="text-blue-600" />
+                <div className="text-left">
+                  <span className="block text-[8px] font-black text-slate-400 uppercase tracking-widest">註冊日期</span>
+                  <span className="text-xs font-black text-slate-900 uppercase">
+                    {userProfile?.createdAt ? new Date(userProfile.createdAt).toLocaleDateString() : '未知'}
+                  </span>
+                </div>
+              </div>
+              <div className="text-right">
+                <span className="block text-[8px] font-black text-slate-400 uppercase tracking-widest">已使用時長</span>
+                <span className="text-xs font-black text-blue-600 mono">
+                  {getUsageDuration(userProfile?.createdAt)}
+                </span>
+              </div>
+            </div>
+
+            <button 
+              onClick={() => setIsResettingPassword(!isResettingPassword)}
+              className="w-full flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl hover:bg-slate-50 transition-colors"
+            >
+              <div className="flex items-center gap-3">
+                <Key size={18} className="text-slate-400" />
+                <span className="text-xs font-black text-slate-900 uppercase">重設登入密碼</span>
+              </div>
+              <ChevronDown size={14} className={`text-slate-400 transition-transform ${isResettingPassword ? 'rotate-180' : ''}`} />
+            </button>
+
+            {isResettingPassword && (
+              <form onSubmit={handleResetPassword} className="bg-slate-50 p-5 rounded-2xl border border-blue-50 space-y-4 animate-in slide-in-from-top-2 duration-300">
+                {pwdError && <div className="p-3 bg-rose-50 border border-rose-100 text-rose-600 text-[10px] font-bold rounded-xl flex items-center gap-2"><AlertCircle size={14}/> {pwdError}</div>}
+                {pwdMessage && <div className="p-3 bg-emerald-50 border border-emerald-100 text-emerald-600 text-[10px] font-bold rounded-xl flex items-center gap-2"><CheckCircle2 size={14}/> {pwdMessage}</div>}
+                
+                <div className="space-y-1">
+                  <label className="text-[8px] font-black text-slate-500 uppercase tracking-widest ml-1">舊密碼</label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
+                    <input required type={showOldPwd ? "text" : "password"} value={oldPassword} onChange={e => setOldPassword(e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl py-2 pl-9 pr-10 text-xs font-black focus:outline-none" />
+                    <button type="button" onClick={() => setShowOldPwd(!showOldPwd)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+                      {showOldPwd ? <EyeOff size={14} /> : <Eye size={14} />}
+                    </button>
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[8px] font-black text-slate-500 uppercase tracking-widest ml-1">新密碼</label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-blue-400" size={14} />
+                    <input required type={showNewPwd ? "text" : "password"} value={newPassword} onChange={e => setNewPassword(e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl py-2 pl-9 pr-10 text-xs font-black focus:outline-none" />
+                    <button type="button" onClick={() => setShowNewPwd(!showNewPwd)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+                      {showNewPwd ? <EyeOff size={14} /> : <Eye size={14} />}
+                    </button>
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[8px] font-black text-slate-500 uppercase tracking-widest ml-1">確認新密碼</label>
+                  <div className="relative">
+                    <CheckCircle2 className="absolute left-3 top-1/2 -translate-y-1/2 text-blue-400" size={14} />
+                    <input required type={showConfirmPwd ? "text" : "password"} value={confirmNewPassword} onChange={e => setConfirmNewPassword(e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl py-2 pl-9 pr-10 text-xs font-black focus:outline-none" />
+                    <button type="button" onClick={() => setShowConfirmPwd(!showConfirmPwd)} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400">
+                      {showConfirmPwd ? <EyeOff size={14} /> : <Eye size={14} />}
+                    </button>
+                  </div>
+                </div>
+                <button disabled={pwdLoading} type="submit" className="w-full py-3 bg-blue-600 text-white font-black text-[10px] uppercase tracking-widest rounded-xl shadow-lg shadow-blue-100 active:scale-95 transition-all">
+                  {pwdLoading ? "更新中..." : "儲存新密碼"}
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      </div>
 
       {confirmDelete && (
         <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-md">

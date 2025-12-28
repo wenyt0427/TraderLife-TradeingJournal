@@ -1,9 +1,11 @@
-
 import React, { useState } from 'react';
 import { 
   createUserWithEmailAndPassword, 
   signInWithEmailAndPassword, 
-  sendPasswordResetEmail 
+  sendPasswordResetEmail,
+  setPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 import { 
   doc, 
@@ -15,7 +17,7 @@ import {
   getDoc
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 import { auth, db } from '../firebase';
-import { Mail, Lock, Key, CheckCircle2, AlertCircle, ArrowRight, Loader2, Gift } from 'lucide-react';
+import { Mail, Lock, Key, CheckCircle2, AlertCircle, ArrowRight, Loader2, Gift, CheckSquare, Square, Eye, EyeOff } from 'lucide-react';
 import TraderLifeLogo from './Logo';
 import { UserRole, AccountStatus, UserProfile } from '../types';
 
@@ -28,7 +30,9 @@ const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
   const [isForgotPassword, setIsForgotPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [discountCode, setDiscountCode] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -71,9 +75,12 @@ const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
     const finalEmail = email.trim();
     const finalPassword = password.trim();
 
-    // 處理特權登入
-    if (finalEmail === 'admin' && finalPassword === 'admin') {
-      try {
+    try {
+      // 根據「記住帳號」設定持久性
+      await setPersistence(auth, rememberMe ? browserLocalPersistence : browserSessionPersistence);
+
+      // 處理特權登入
+      if (finalEmail === 'admin' && finalPassword === 'admin') {
         const adminEmail = 'admin@traderlife.com';
         const adminPass = 'adminadmin';
         let userCred;
@@ -85,14 +92,8 @@ const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
         await ensureUserDoc(userCred.user, 'ADMIN', 'ACTIVE', null, true);
         onSuccess();
         return;
-      } catch (err: any) {
-        setError("特權登入失敗");
-        setLoading(false);
-        return;
       }
-    }
 
-    try {
       if (isForgotPassword) {
         await sendPasswordResetEmail(auth, finalEmail);
         setMessage("密碼重設郵件已寄出。");
@@ -107,7 +108,6 @@ const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
           throw new Error("帳號或密碼錯誤。如果是新帳號，請等待管理員核准。");
         }
       } else {
-        console.log('🚀 開始註冊流程:', finalEmail);
         let role: UserRole = 'USER';
         let status: AccountStatus = 'PENDING';
         let expiryDate = null;
@@ -127,10 +127,7 @@ const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
           }
         }
 
-        // 1. Firebase 註冊
         const userCredential = await createUserWithEmailAndPassword(auth, finalEmail, finalPassword);
-        console.log('📦 Firebase 帳號建立成功');
-        
         await ensureUserDoc(userCredential.user, role, status, expiryDate, isApproved);
         
         if (!isApproved) {
@@ -141,7 +138,6 @@ const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
         }
       }
     } catch (err: any) {
-      console.error("Auth Error:", err);
       let errorMsg = "身份驗證發生問題。";
       if (err.code === 'auth/email-already-in-use') errorMsg = "此 Email 已經註冊過了，請直接登入。";
       if (err.code === 'auth/invalid-email') errorMsg = "Email 格式不正確。";
@@ -198,8 +194,18 @@ const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
                 <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Password</label>
                 <div className="relative">
                   <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-                  <input required type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-3.5 pl-12 pr-4 text-xs font-bold text-slate-900 focus:outline-none" />
+                  <input required type={showPassword ? "text" : "password"} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-3.5 pl-12 pr-12 text-xs font-bold text-slate-900 focus:outline-none" />
+                  <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition-colors">
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
                 </div>
+              </div>
+            )}
+
+            {!isForgotPassword && isLogin && (
+              <div className="flex items-center gap-2 mt-2 ml-1 cursor-pointer" onClick={() => setRememberMe(!rememberMe)}>
+                {rememberMe ? <CheckSquare size={16} className="text-blue-600" /> : <Square size={16} className="text-slate-300" />}
+                <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">記住帳號</span>
               </div>
             )}
 
@@ -208,7 +214,7 @@ const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
                 <label className="text-[9px] font-black text-blue-600 uppercase tracking-widest ml-1 flex items-center gap-1"><Gift size={10} /> Discount Code (Optional)</label>
                 <div className="relative">
                   <Key className="absolute left-4 top-1/2 -translate-y-1/2 text-blue-400" size={16} />
-                  <input type="text" value={discountCode} onChange={(e) => setDiscountCode(e.target.value)} placeholder="推薦碼" className="w-full bg-blue-50/30 border border-blue-100 rounded-2xl py-3.5 pl-12 pr-4 text-xs font-black text-slate-900 focus:outline-none uppercase" />
+                  <input type="text" value={discountCode} onChange={(e) => setDiscountCode(e.target.value.toUpperCase())} placeholder="推薦碼" className="w-full bg-blue-50/30 border border-blue-100 rounded-2xl py-3.5 pl-12 pr-4 text-xs font-black text-slate-900 focus:outline-none uppercase" />
                 </div>
               </div>
             )}

@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect } from 'react';
 import { 
   collection, 
@@ -24,7 +25,10 @@ import {
   ShieldCheck,
   AlertCircle,
   X,
-  Check
+  Check,
+  ChevronDown,
+  CalendarDays,
+  Edit2
 } from 'lucide-react';
 import { UserProfile, DiscountCode, AccountStatus, UserRole } from '../types';
 
@@ -45,6 +49,10 @@ const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onBack, currentUserRole
   const [customDays, setCustomDays] = useState('30');
   const [isAddingCode, setIsAddingCode] = useState(false);
 
+  // 編輯期限狀態
+  const [editingExpiryUid, setEditingExpiryUid] = useState<string | null>(null);
+  const [tempExpiryDate, setTempExpiryDate] = useState('');
+
   // 刪除確認彈窗狀態
   const [confirmDelete, setConfirmDelete] = useState<{
     type: 'USER' | 'CODE';
@@ -53,6 +61,7 @@ const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onBack, currentUserRole
   } | null>(null);
 
   const isSuperAdmin = currentUserRole === 'SUPER_ADMIN';
+  const isAdmin = currentUserRole === 'ADMIN' || isSuperAdmin;
   const currentUid = auth.currentUser?.uid;
 
   useEffect(() => {
@@ -104,6 +113,42 @@ const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onBack, currentUserRole
     }
   };
 
+  const updateUserRole = async (uid: string, role: UserRole) => {
+    if (!uid || !isSuperAdmin) return;
+    try {
+      await updateDoc(doc(db, "users", uid), { 
+        role,
+        lastUpdated: new Date().toISOString()
+      });
+    } catch (e) {
+      alert("更新角色失敗：" + e);
+    }
+  };
+
+  const updateUserExpiry = async (uid: string, mode: 'DATE' | 'INFINITE') => {
+    if (!uid || !isAdmin) return;
+    try {
+      let expiryDate: string | null = null;
+      if (mode === 'DATE') {
+        if (!tempExpiryDate) {
+          alert("請選擇有效的日期");
+          return;
+        }
+        const date = new Date(tempExpiryDate);
+        date.setHours(23, 59, 59, 999);
+        expiryDate = date.toISOString();
+      }
+      
+      await updateDoc(doc(db, "users", uid), { 
+        expiryDate,
+        lastUpdated: new Date().toISOString()
+      });
+      setEditingExpiryUid(null);
+    } catch (e) {
+      alert("更新期限失敗：" + e);
+    }
+  };
+
   const createCode = async () => {
     if (!newCode.trim()) return;
     const duration = isInfinite ? 'INFINITE' : customDays;
@@ -121,6 +166,16 @@ const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onBack, currentUserRole
     } catch (e) {
       alert("建立失敗：" + e);
     }
+  };
+
+  const getRemainingDays = (expiryDate: string | null) => {
+    if (!expiryDate) return "永久";
+    const now = new Date();
+    const expiry = new Date(expiryDate);
+    const diffTime = expiry.getTime() - now.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    if (diffDays <= 0) return "已過期";
+    return `${diffDays} 天`;
   };
 
   const filteredUsers = users.filter(u => 
@@ -156,31 +211,107 @@ const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onBack, currentUserRole
           <div className="space-y-3">
             {filteredUsers.map(user => {
               const isSelf = user.uid === currentUid;
+              const remainingLabel = getRemainingDays(user.expiryDate);
+              const isExpired = remainingLabel === "已過期";
+              const isEditing = editingExpiryUid === user.uid;
+              
               return (
                 <div key={user.uid} className={`bg-white border rounded-[1.5rem] p-5 shadow-sm ${user.status === 'PENDING' ? 'border-amber-200 ring-2 ring-amber-50' : 'border-slate-100'}`}>
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className={`p-2 rounded-full shrink-0 ${user.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-500' : 'bg-amber-50 text-amber-500'}`}>
-                        {user.role === 'SUPER_ADMIN' ? <ShieldCheck size={18} /> : <Users size={18} />}
+                  <div className="flex flex-col gap-4">
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className={`p-2 rounded-full shrink-0 ${user.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-500' : 'bg-amber-50 text-amber-500'}`}>
+                          {user.role === 'SUPER_ADMIN' ? <ShieldCheck size={18} /> : user.role === 'ADMIN' ? <ShieldCheck size={18} className="opacity-60" /> : <Users size={18} />}
+                        </div>
+                        <div className="min-w-0">
+                          <h4 className="text-xs font-black text-slate-900 mono truncate">
+                            {user.email} {isSelf && <span className="text-[8px] font-black bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded ml-1">YOU</span>}
+                          </h4>
+                          <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                            <span className="text-[8px] font-black uppercase text-slate-400">{user.role} • {user.status}</span>
+                            <span className="text-slate-300 text-[8px]">•</span>
+                            <button 
+                              disabled={isSelf || !isAdmin}
+                              onClick={() => {
+                                setEditingExpiryUid(isEditing ? null : user.uid);
+                                // 初始化為現有的到期日或預設為今天
+                                if (user.expiryDate) {
+                                  setTempExpiryDate(new Date(user.expiryDate).toISOString().split('T')[0]);
+                                } else {
+                                  setTempExpiryDate(new Date().toISOString().split('T')[0]);
+                                }
+                              }}
+                              className={`flex items-center gap-0.5 text-[8px] font-black uppercase transition-all ${!user.expiryDate ? 'text-amber-500' : isExpired ? 'text-rose-500' : 'text-blue-500'} ${!isSelf && isAdmin ? 'hover:scale-105 active:scale-95' : ''}`}
+                            >
+                              <Clock size={8} /> {remainingLabel}
+                              {!isSelf && isAdmin && <Edit2 size={7} className="ml-0.5 opacity-60" />}
+                            </button>
+                          </div>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <h4 className="text-xs font-black text-slate-900 mono truncate">
-                          {user.email} {isSelf && <span className="text-[8px] bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded ml-1">YOU</span>}
-                        </h4>
-                        <span className="text-[8px] font-black uppercase text-slate-400 block">{user.role} • {user.status}</span>
-                      </div>
+                      
+                      {!isSelf && (
+                        <div className="flex gap-2 shrink-0">
+                          {user.status === 'PENDING' && <button onClick={() => updateUserStatus(user.uid, 'ACTIVE')} className="px-3 py-1.5 bg-emerald-500 text-white rounded-lg text-[10px] font-black uppercase">核准</button>}
+                          {user.status === 'ACTIVE' && <button onClick={() => updateUserStatus(user.uid, 'BLOCKED')} className="px-3 py-1.5 bg-rose-50 text-rose-500 rounded-lg text-[10px] font-black uppercase">禁用</button>}
+                          {user.status === 'BLOCKED' && <button onClick={() => updateUserStatus(user.uid, 'ACTIVE')} className="px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg text-[10px] font-black uppercase">解鎖</button>}
+                          {isSuperAdmin && (
+                            <button onClick={() => setConfirmDelete({ type: 'USER', id: user.uid, label: user.email })} className="p-2 bg-rose-500 text-white rounded-lg hover:bg-rose-600 transition-colors shadow-sm">
+                              <UserX size={16} />
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
-                    
-                    {!isSelf && (
-                      <div className="flex gap-2 shrink-0">
-                        {user.status === 'PENDING' && <button onClick={() => updateUserStatus(user.uid, 'ACTIVE')} className="px-3 py-1.5 bg-emerald-500 text-white rounded-lg text-[10px] font-black uppercase">核准</button>}
-                        {user.status === 'ACTIVE' && <button onClick={() => updateUserStatus(user.uid, 'BLOCKED')} className="px-3 py-1.5 bg-rose-50 text-rose-500 rounded-lg text-[10px] font-black uppercase">禁用</button>}
-                        {user.status === 'BLOCKED' && <button onClick={() => updateUserStatus(user.uid, 'ACTIVE')} className="px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg text-[10px] font-black uppercase">解鎖</button>}
-                        {isSuperAdmin && (
-                          <button onClick={() => setConfirmDelete({ type: 'USER', id: user.uid, label: user.email })} className="p-2 bg-rose-500 text-white rounded-lg hover:bg-rose-600 transition-colors shadow-sm">
-                            <UserX size={16} />
+
+                    {/* 期限編輯區塊 - 僅限管理員修改非本人帳號 */}
+                    {isEditing && !isSelf && isAdmin && (
+                      <div className="pt-3 border-t border-slate-50 animate-in slide-in-from-top-2">
+                        <div className="flex items-center justify-between mb-2">
+                          <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">設定到期日期</span>
+                          <button onClick={() => setEditingExpiryUid(null)} className="text-slate-400"><X size={14} /></button>
+                        </div>
+                        <div className="flex flex-col gap-2">
+                          <div className="flex gap-2">
+                            <input 
+                              type="date" 
+                              value={tempExpiryDate} 
+                              onChange={e => setTempExpiryDate(e.target.value)} 
+                              className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-[10px] font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                            />
+                            <button 
+                              onClick={() => updateUserExpiry(user.uid, 'DATE')}
+                              className="px-4 py-2 bg-blue-600 text-white rounded-lg text-[9px] font-black uppercase whitespace-nowrap"
+                            >
+                              儲存日期
+                            </button>
+                          </div>
+                          <button 
+                            onClick={() => updateUserExpiry(user.uid, 'INFINITE')}
+                            className="w-full py-2.5 bg-amber-500 text-white rounded-lg text-[9px] font-black uppercase flex items-center justify-center gap-1.5 whitespace-nowrap"
+                          >
+                            <Infinity size={14} /> 設定為永久授權
                           </button>
-                        )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* 角色管理區塊 - 僅限超級管理員修改非本人帳號 */}
+                    {isSuperAdmin && !isSelf && (
+                      <div className="pt-3 border-t border-slate-50 flex items-center justify-between">
+                        <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest">修改權限角色</span>
+                        <div className="relative">
+                          <select 
+                            value={user.role}
+                            onChange={(e) => updateUserRole(user.uid, e.target.value as UserRole)}
+                            className="appearance-none bg-slate-50 border border-slate-100 rounded-lg pl-3 pr-8 py-1.5 text-[10px] font-black text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
+                          >
+                            <option value="USER">USER (一般用戶)</option>
+                            <option value="ADMIN">ADMIN (管理員)</option>
+                            <option value="SUPER_ADMIN">SUPER_ADMIN (超級管理員)</option>
+                          </select>
+                          <ChevronDown size={10} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                        </div>
                       </div>
                     )}
                   </div>
