@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Trade } from '../types';
-import { Tag as TagIcon, Search, Filter, Hash, ChevronRight, TrendingUp, TrendingDown, Image as ImageIcon, ChevronDown } from 'lucide-react';
+import { Tag as TagIcon, Search, Filter, Hash, ChevronRight, TrendingUp, TrendingDown, Image as ImageIcon, ChevronDown, AlertTriangle } from 'lucide-react';
 
 interface CategoriesViewProps {
   trades: Trade[];
@@ -132,73 +132,81 @@ const CategoriesView: React.FC<CategoriesViewProps> = ({ trades, onSelectTrade }
 
         {filteredTrades.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-            {filteredTrades.map(trade => (
-              <div 
-                key={trade.id}
-                onClick={() => onSelectTrade(trade)}
-                className="group relative bg-white border border-slate-100 rounded-[1.2rem] p-3.5 cursor-pointer hover:shadow-lg hover:border-blue-100 transition-all duration-300 overflow-hidden"
-              >
-                {/* 盈虧指示條 */}
-                <div className={`absolute left-0 top-0 bottom-0 w-1 ${
-                  trade.pnl >= 0 ? 'bg-emerald-500' : 'bg-rose-500'
-                }`}></div>
+            {filteredTrades.map(trade => {
+              const isOpen = trade.status === 'OPEN';
+              return (
+                <div 
+                  key={trade.id}
+                  onClick={() => onSelectTrade(trade)}
+                  className="group relative bg-white border border-slate-100 rounded-[1.2rem] p-3.5 cursor-pointer hover:shadow-lg hover:border-blue-100 transition-all duration-300 overflow-hidden"
+                >
+                  {/* 盈虧指示條 */}
+                  <div className={`absolute left-0 top-0 bottom-0 w-1 ${
+                    isOpen ? 'bg-blue-400' : (trade.pnl >= 0 ? 'bg-emerald-500' : 'bg-rose-500')
+                  }`}></div>
 
-                <div className="flex justify-between items-start mb-2.5">
-                  <div>
-                    <div className="flex items-center gap-2 mb-0.5">
-                      <span className="text-base font-black text-slate-900 mono uppercase tracking-tighter leading-none">
-                        {trade.symbol}
-                      </span>
-                      <span className={`px-1.5 py-0.5 rounded-md text-[7px] font-black uppercase ${
-                        trade.side === 'LONG' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
+                  <div className="flex justify-between items-start mb-2.5">
+                    <div>
+                      <div className="flex items-center gap-2 mb-0.5">
+                        <span className="text-base font-black text-slate-900 mono uppercase tracking-tighter leading-none">
+                          {trade.symbol}
+                        </span>
+                        {isOpen && (
+                          <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-600 text-[7px] font-black tracking-widest uppercase animate-pulse">
+                            <AlertTriangle size={8} /> 持倉中
+                          </span>
+                        )}
+                        <span className={`px-1.5 py-0.5 rounded-md text-[7px] font-black uppercase ${
+                          trade.side === 'LONG' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
+                        }`}>
+                          {trade.side}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-blue-900/80 text-[9px] font-black uppercase tracking-tight">
+                        <span className="font-bold">{new Date(trade.date).toLocaleDateString()}</span>
+                        <span className="text-slate-300">•</span>
+                        <span>{trade.session || 'Default Session'}</span>
+                      </div>
+                    </div>
+
+                    <div className="text-right">
+                      <div className={`text-base font-black mono tracking-tight leading-none mb-0.5 ${
+                        isOpen ? 'text-blue-500' : (trade.pnl >= 0 ? 'text-emerald-600' : 'text-rose-600')
                       }`}>
-                        {trade.side}
+                        {isOpen ? '--' : (trade.pnl >= 0 ? '+' : '') + '$' + Math.abs(trade.pnl).toLocaleString()}
+                      </div>
+                      <div className="text-blue-900/60 text-[8px] font-black mono uppercase">
+                        {isOpen ? 'Running' : `${trade.rrRatio}R Ratio`}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1 mt-auto">
+                    {trade.tags?.map(tag => (
+                      <span 
+                        key={tag} 
+                        className={`px-1.5 py-0.5 rounded-md text-[7px] font-black uppercase ${
+                          selectedTags.includes(tag) 
+                          ? 'bg-blue-600 text-white' 
+                          : 'bg-slate-50 text-blue-900/70'
+                        }`}
+                      >
+                        #{tag}
                       </span>
-                    </div>
-                    <div className="flex items-center gap-1.5 text-blue-900/80 text-[9px] font-black uppercase tracking-tight">
-                      <span className="font-bold">{new Date(trade.date).toLocaleDateString()}</span>
-                      <span className="text-slate-300">•</span>
-                      <span>{trade.session || 'Default Session'}</span>
-                    </div>
+                    ))}
+                    {trade.images?.length > 0 && (
+                      <div className="ml-auto flex items-center gap-1 text-[7px] font-black text-blue-500 uppercase">
+                        <ImageIcon size={9} /> {trade.images.length}
+                      </div>
+                    )}
                   </div>
-
-                  <div className="text-right">
-                    <div className={`text-base font-black mono tracking-tight leading-none mb-0.5 ${
-                      trade.pnl >= 0 ? 'text-emerald-600' : 'text-rose-600'
-                    }`}>
-                      {trade.pnl >= 0 ? '+' : ''}${Math.abs(trade.pnl).toLocaleString()}
-                    </div>
-                    <div className="text-blue-900/60 text-[8px] font-black mono uppercase">
-                      {trade.rrRatio}R Ratio
-                    </div>
+                  
+                  <div className="absolute right-3 bottom-3 opacity-0 group-hover:opacity-100 transition-opacity">
+                     <ChevronRight size={14} className="text-blue-500" />
                   </div>
                 </div>
-
-                <div className="flex flex-wrap gap-1 mt-auto">
-                  {trade.tags?.map(tag => (
-                    <span 
-                      key={tag} 
-                      className={`px-1.5 py-0.5 rounded-md text-[7px] font-black uppercase ${
-                        selectedTags.includes(tag) 
-                        ? 'bg-blue-600 text-white' 
-                        : 'bg-slate-50 text-blue-900/70'
-                      }`}
-                    >
-                      #{tag}
-                    </span>
-                  ))}
-                  {trade.images?.length > 0 && (
-                    <div className="ml-auto flex items-center gap-1 text-[7px] font-black text-blue-500 uppercase">
-                      <ImageIcon size={9} /> {trade.images.length}
-                    </div>
-                  )}
-                </div>
-                
-                <div className="absolute right-3 bottom-3 opacity-0 group-hover:opacity-100 transition-opacity">
-                   <ChevronRight size={14} className="text-blue-500" />
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <div className="flex flex-col items-center justify-center py-12 bg-slate-50 rounded-[2rem] border border-dashed border-slate-200">

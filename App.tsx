@@ -1,10 +1,9 @@
-
-/**
- * [CORE APPLICATION LOGIC]
- */
-
 import React, { useState, useEffect, useMemo } from 'react';
-import { Plus, Calendar, BarChart3, TrendingUp, History, ArrowUpRight, Sparkles, Settings as SettingsIcon, Tag as TagIcon, Shapes, Microscope, Eye, EyeOff, ChevronRight } from 'lucide-react';
+import { Plus, Calendar, BarChart3, History, Sparkles, Settings as SettingsIcon, Eye, EyeOff, LogOut, ShieldAlert, Shapes, ShieldCheck } from 'lucide-react';
+import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
+import { doc, onSnapshot, collection, query, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+import { auth, db } from './firebase';
+
 import TradeCalendar from './components/TradeCalendar';
 import AddTradeModal from './components/AddTradeModal';
 import TradeDetailModal from './components/TradeDetailModal';
@@ -12,9 +11,11 @@ import AnalyticsView from './components/AnalyticsView';
 import SettingsView from './components/SettingsView';
 import CategoriesView from './components/CategoriesView';
 import MonthSummary from './components/MonthSummary';
+import AdminPanelView from './components/AdminPanelView';
 import TraderLifeLogo from './components/Logo';
 import SplashScreen from './components/SplashScreen';
-import { Trade, ViewType, UserSettings, AppMode } from './types';
+import AuthView from './components/AuthView';
+import { Trade, ViewType, UserSettings, AppMode, UserProfile } from './types';
 
 const generateId = () => {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -23,44 +24,19 @@ const generateId = () => {
   return Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
 };
 
-const INITIAL_EXAMPLES: Trade[] = [
-  {
-    id: 'example-1',
-    date: new Date(new Date().setDate(new Date().getDate() - 1)).toISOString(),
-    symbol: 'BTCUSDT',
-    side: 'LONG',
-    status: 'CLOSED',
-    strategy: 'High Volume Breakout',
-    session: '美盤 (NY)',
-    pnl: 1520,
-    rrRatio: 3.2,
-    images: [],
-    notes: '比特幣在 69k 阻力位放量突破，回踩支撐確認後進場。止損設於突破 K 線低點，目標為上方流動性區。執行完美，R比達標。',
-    tags: ['Breakout', 'TrendFollowing', 'Engulfing']
-  },
-  {
-    id: 'example-2',
-    date: new Date(new Date().setDate(new Date().getDate() - 2)).toISOString(),
-    symbol: 'ETHUSDT',
-    side: 'SHORT',
-    status: 'CLOSED',
-    strategy: 'Fakeout SFP',
-    session: '歐盤 (London)',
-    pnl: -450,
-    rrRatio: 1.0,
-    images: [],
-    notes: '以太幣在波段高點出現 SFP (Swing Failure Pattern)，但後續買盤力道強勁直接突破，觸及硬止損。交易計劃執行正確，雖然虧損但保護了本金。',
-    tags: ['Fakeout', 'CRT', 'Engulfing']
-  }
-];
-
 const App: React.FC = () => {
   const [appMode, setAppMode] = useState<AppMode>('JOURNAL');
   const [activeView, setActiveView] = useState<ViewType>('CALENDAR');
   const [trades, setTrades] = useState<Trade[]>([]);
   const [isPrivacyActive, setIsPrivacyActive] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
+  const [isInitialized, setIsInitialized] = useState(false); // 新增初始化狀態鎖
   
+  const [currentUser, setCurrentUser] = useState<any>(null);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [dbError, setDbError] = useState<string | null>(null);
+
   const [settings, setSettings] = useState<UserSettings>({
     frequentSymbols: ['BTCUSDT', 'XAUUSD', 'ETHUSDT', 'EURUSD'],
     frequentRrRatios: [1, 2, 2.5, 3, 4],
@@ -76,234 +52,243 @@ const App: React.FC = () => {
   const [selectedTrade, setSelectedTrade] = useState<Trade | null>(null);
 
   const themeColor = appMode === 'JOURNAL' ? 'blue' : 'indigo';
-  const themeBg = appMode === 'JOURNAL' ? 'bg-blue-600' : 'bg-indigo-600';
   const themeText = appMode === 'JOURNAL' ? 'text-blue-600' : 'text-indigo-600';
 
+  const isAdmin = useMemo(() => {
+    if (!currentUser) return false;
+    if (currentUser.email === 'admin@traderlife.com') return true;
+    return userProfile?.role === 'ADMIN' || userProfile?.role === 'SUPER_ADMIN';
+  }, [currentUser, userProfile]);
+
   useEffect(() => {
-    const storageKey = appMode === 'JOURNAL' ? 'trades_journal_v1' : 'trades_backtest_v1';
+    let unsubProfile: (() => void) | undefined;
+
+    const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
+      setCurrentUser(user);
+      if (user) {
+        const userDocRef = doc(db, "users", user.uid);
+        unsubProfile = onSnapshot(userDocRef, (snapshot) => {
+          if (snapshot.exists()) {
+            setUserProfile(snapshot.data() as UserProfile);
+          } else {
+            setUserProfile({ uid: user.uid, email: user.email, status: 'PENDING', role: 'USER' } as any);
+          }
+          setAuthLoading(false);
+        }, (error) => {
+          if (error.code === 'permission-denied') setDbError("Firestore 權限不足");
+          setAuthLoading(false);
+        });
+      } else {
+        setUserProfile(null);
+        setAuthLoading(false);
+        setIsInitialized(false);
+        if (unsubProfile) unsubProfile();
+      }
+    });
+
+    return () => {
+      unsubscribeAuth();
+      if (unsubProfile) unsubProfile();
+    };
+  }, []);
+
+  // 讀取邏輯
+  useEffect(() => {
+    if (authLoading) return; // 認證中不處理
+    
+    if (!currentUser || !userProfile || (userProfile.status !== 'ACTIVE' && !isAdmin)) {
+      setTrades([]);
+      setIsInitialized(false);
+      return;
+    }
+
+    const storageKey = `trades_${userProfile.uid}_${appMode}`;
     try {
       const savedTrades = localStorage.getItem(storageKey);
       if (savedTrades) {
         const parsed = JSON.parse(savedTrades);
-        setTrades(parsed.length > 0 ? parsed : (appMode === 'JOURNAL' ? INITIAL_EXAMPLES : []));
+        setTrades(parsed);
       } else {
-        setTrades(appMode === 'JOURNAL' ? INITIAL_EXAMPLES : []);
+        // 如果 LocalStorage 是空的，則生成範例
+        const now = new Date();
+        const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
+        const lastWeek = new Date(now); lastWeek.setDate(now.getDate() - 7);
+
+        const exampleTrades: Trade[] = [
+          {
+            id: 'example-1',
+            date: now.toISOString(),
+            symbol: 'BTCUSDT',
+            side: 'LONG',
+            status: 'OPEN',
+            strategy: 'Breakout',
+            session: '美盤',
+            pnl: 0,
+            rrRatio: 0,
+            images: [],
+            notes: '比特幣突破盤整區間，觀察是否能站穩支撐。',
+            tags: ['Breakout', 'TrendFollowing']
+          },
+          {
+            id: 'example-2',
+            date: yesterday.toISOString(),
+            symbol: 'XAUUSD',
+            side: 'SHORT',
+            status: 'CLOSED',
+            strategy: 'Engulfing',
+            session: '歐盤',
+            pnl: 1500,
+            rrRatio: 3.2,
+            images: [],
+            notes: '黃金在高位出現看跌吞沒訊號，成功抓到回調行情。',
+            tags: ['Engulfing', 'Gxt Model']
+          },
+          {
+            id: 'example-3',
+            date: lastWeek.toISOString(),
+            symbol: 'ETHUSDT',
+            side: 'SHORT',
+            status: 'CLOSED',
+            strategy: 'Fakeout',
+            session: '亞盤',
+            pnl: -400,
+            rrRatio: 1.0,
+            images: [],
+            notes: '以太幣假突破後入場，可惜止損距離設定太近，被掃掉後才下跌。',
+            tags: ['Fakeout', 'CRT']
+          }
+        ];
+        setTrades(exampleTrades);
       }
+      setIsInitialized(true); // 標記為初始化完成
     } catch (e) {
       console.error("Failed to load trades:", e);
-      setTrades(appMode === 'JOURNAL' ? INITIAL_EXAMPLES : []);
+      setIsInitialized(true);
     }
-    setSelectedDateKey(null);
-  }, [appMode]);
+  }, [currentUser, userProfile, appMode, isAdmin, authLoading]);
 
+  // 儲存邏輯
   useEffect(() => {
-    const storageKey = appMode === 'JOURNAL' ? 'trades_journal_v1' : 'trades_backtest_v1';
+    // 只有在初始化完成且有使用者時才允許儲存，防止初始化的空陣列覆蓋掉資料
+    if (!isInitialized || !currentUser || !userProfile || (userProfile.status !== 'ACTIVE' && !isAdmin)) return;
+    
+    const storageKey = `trades_${userProfile.uid}_${appMode}`;
     try {
       localStorage.setItem(storageKey, JSON.stringify(trades));
     } catch (e) {
-      if (e instanceof DOMException && e.name === 'QuotaExceededError') {
-        alert("儲存空間已滿！");
-      }
+      console.error("Failed to save trades:", e);
     }
-  }, [trades, appMode]);
+  }, [trades, appMode, currentUser, userProfile, isAdmin, isInitialized]);
 
-  const handleAddTrade = (newTrade: Omit<Trade, 'id'>) => {
-    const tradeWithId: Trade = { ...newTrade, id: generateId() };
-    setTrades(prev => [tradeWithId, ...prev]);
-    setIsAddModalOpen(false);
-  };
-
-  const handleDeleteTrade = (id: string) => {
-    setTrades(prev => prev.filter(t => t.id !== id));
-    setSelectedTrade(null);
-  };
-
-  const handleUpdateTrade = (updatedTrade: Trade) => {
-    setTrades(prev => prev.map(t => t.id === updatedTrade.id ? updatedTrade : t));
-    setSelectedTrade(updatedTrade);
+  const handleLogout = async () => {
+    await signOut(auth);
+    setActiveView('CALENDAR');
+    setIsInitialized(false);
   };
 
   const totalPnl = useMemo(() => {
-    return trades.reduce((sum, t) => {
-      if (t.status === 'OPEN') return sum;
-      return sum + (t.pnl || 0);
-    }, 0);
+    return trades.reduce((sum, t) => t.status === 'OPEN' ? sum : sum + (t.pnl || 0), 0);
   }, [trades]);
 
-  const tradesForSelectedDay = useMemo(() => {
-    if (!selectedDateKey) return [];
-    return trades.filter(t => new Date(t.date).toDateString() === selectedDateKey);
-  }, [trades, selectedDateKey]);
+  if (showSplash) return <SplashScreen onFinish={() => setShowSplash(false)} />;
+  if (authLoading) return <div className="fixed inset-0 bg-white flex items-center justify-center"><TraderLifeLogo size={48} className="animate-pulse" /></div>;
+  if (!currentUser) return <AuthView onSuccess={() => {}} />;
+
+  if (userProfile && userProfile.status !== 'ACTIVE' && !isAdmin) {
+    return (
+      <div className="fixed inset-0 z-[2000] bg-[#f8fafc] flex items-center justify-center p-6 text-center">
+        <div className="w-full max-w-md bg-white rounded-[2.5rem] border border-slate-200 shadow-2xl p-8">
+          <ShieldAlert size={48} className="text-rose-500 mx-auto mb-4" />
+          <h2 className="text-xl font-black mb-2">{userProfile.status === 'PENDING' ? '審核中' : '帳號停用'}</h2>
+          <p className="text-xs text-slate-500 mb-6">請聯繫管理員批准您的帳號後再行使用。</p>
+          <button onClick={handleLogout} className="w-full py-4 bg-slate-900 text-white rounded-2xl font-black text-xs uppercase tracking-widest">登出帳號</button>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className={`min-h-screen bg-white text-slate-800 selection:bg-${themeColor}-100 font-sans flex flex-col transition-all duration-500`}>
-      {showSplash && <SplashScreen onFinish={() => setShowSplash(false)} />}
-      
+    <div className={`min-h-screen bg-white text-slate-800 font-sans flex flex-col`}>
       <header className="fixed top-0 left-0 right-0 z-40 bg-white/70 backdrop-blur-xl border-b border-slate-200/50">
-        <div className="max-w-7xl mx-auto px-6 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className={`w-9 h-9 bg-white border border-slate-100 rounded-xl flex items-center justify-center shadow-lg transition-transform hover:scale-105 active:scale-95 cursor-pointer`}>
-                <TraderLifeLogo size={24} className={themeText} />
-            </div>
-            <div className="flex flex-col">
-              <span className="text-xs font-black tracking-tight text-slate-900 uppercase leading-none">TraderLife</span>
-              <span className={`text-[8px] font-bold ${themeText} uppercase tracking-widest leading-none mt-0.5`}>Official</span>
-            </div>
-            <div className="ml-2 flex bg-slate-100 p-0.5 rounded-full border border-slate-200">
-              <button onClick={() => setAppMode('JOURNAL')} className={`px-3 py-1 rounded-full text-[8px] font-black transition-all ${appMode === 'JOURNAL' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-500'}`}>日誌</button>
-              <button onClick={() => setAppMode('BACKTEST')} className={`px-3 py-1 rounded-full text-[8px] font-black transition-all ${appMode === 'BACKTEST' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500'}`}>回測</button>
+        <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <TraderLifeLogo size={22} className={themeText} />
+            <div className="hidden sm:flex flex-col"><span className="text-xs font-black text-slate-900 uppercase">TraderLife</span></div>
+            <div className="ml-2 flex bg-slate-100 p-0.5 rounded-full">
+              <button onClick={() => setAppMode('JOURNAL')} className={`px-2.5 py-1 rounded-full text-[8px] font-black ${appMode === 'JOURNAL' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-400'}`}>日誌</button>
+              <button onClick={() => setAppMode('BACKTEST')} className={`px-2.5 py-1 rounded-full text-[8px] font-black ${appMode === 'BACKTEST' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-400'}`}>回測</button>
             </div>
           </div>
-          <div className="flex items-center gap-4">
-            <button 
-              onClick={() => setIsPrivacyActive(!isPrivacyActive)} 
-              className={`p-2 rounded-xl transition-all ${isPrivacyActive ? 'bg-blue-600 text-white shadow-lg shadow-blue-200' : 'bg-slate-100 text-blue-900/60 hover:bg-slate-200'}`}
-            >
-              {isPrivacyActive ? <EyeOff size={16} /> : <Eye size={16} />}
+          <div className="flex items-center gap-2 sm:gap-4">
+            <button onClick={() => setIsPrivacyActive(!isPrivacyActive)} className={`p-2 rounded-xl ${isPrivacyActive ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-400'}`}>
+              {isPrivacyActive ? <EyeOff size={14} /> : <Eye size={14} />}
             </button>
-            <div className="flex flex-col items-end min-w-[80px]">
-              <span className="text-[8px] text-blue-900/80 font-black uppercase tracking-widest">{appMode === 'JOURNAL' ? 'Net Profit' : 'BT Profit'}</span>
-              <span className={`text-xs font-black mono leading-none ${totalPnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
-                {isPrivacyActive ? '••••' : (totalPnl >= 0 ? '+$' : '-$') + Math.abs(totalPnl).toLocaleString()}
-              </span>
-            </div>
+            <span className={`text-[10px] sm:text-xs font-black mono ${totalPnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
+              {isPrivacyActive ? '••••' : (totalPnl >= 0 ? '+$' : '-$') + Math.abs(totalPnl).toLocaleString()}
+            </span>
+            <button onClick={handleLogout} className="p-2 text-slate-400 hover:text-rose-500 flex items-center gap-1">
+              <LogOut size={16} /><span className="hidden sm:inline text-[8px] font-black uppercase">登出</span>
+            </button>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 pt-16 pb-36">
-        {activeView === 'CALENDAR' && (
-          <div className="mb-8 pt-4 flex flex-col items-center animate-in fade-in slide-in-from-top-4 duration-700">
-            <div className="relative mb-4">
-                <div className="absolute inset-0 bg-blue-500/10 blur-3xl rounded-full"></div>
-                <div className="relative bg-white border border-slate-100 p-6 rounded-[2.5rem] shadow-2xl shadow-blue-200/50 flex items-center justify-center transition-transform hover:scale-[1.02]">
-                    <TraderLifeLogo size={120} className={themeText} />
-                </div>
-            </div>
-            <div className="text-center space-y-1">
-                <h1 className="text-3xl font-black text-slate-900 tracking-tighter uppercase">TraderLife</h1>
-                <div className="flex items-center justify-center gap-2">
-                    <span className={`px-2 py-0.5 rounded-full ${themeBg} text-white text-[9px] font-black uppercase tracking-widest`}>
-                        {appMode}
-                    </span>
-                    <span className="text-[10px] text-slate-500 font-bold uppercase tracking-[0.3em]">Smart Trading Journal</span>
-                </div>
-            </div>
+      <main className="flex-1 max-w-7xl mx-auto w-full px-4 pt-16 pb-36">
+        <div className="mb-4 flex items-end justify-between px-2 pt-4">
+          <div>
+            <div className="flex items-center gap-1 mb-0.5"><Sparkles size={12} className={themeText} /><span className={`text-[9px] font-bold ${themeText} uppercase`}>{appMode} MODE</span></div>
+            <h2 className="text-2xl font-black text-slate-900 tracking-tight">
+              {activeView === 'CALENDAR' ? '交易日曆' : activeView === 'CATEGORIES' ? '標籤分類' : activeView === 'ANALYTICS' ? '績效分析' : activeView === 'ADMIN_PANEL' ? '管理控制台' : '偏好設定'}
+            </h2>
           </div>
-        )}
-
-        <div className="mb-4 flex items-end justify-between px-2">
-            <div>
-              <div className="flex items-center gap-1.5 mb-0.5">
-                <Sparkles size={12} className={themeText} />
-                <span className={`text-[9px] font-bold ${themeText} uppercase tracking-[0.2em]`}>{appMode} MODE</span>
-              </div>
-              <h2 className="text-2xl font-black text-slate-900 tracking-tight">
-                  {activeView === 'CALENDAR' ? (appMode === 'JOURNAL' ? '交易日誌' : '回測紀錄') : 
-                   activeView === 'CATEGORIES' ? '標籤篩選' : 
-                   activeView === 'ANALYTICS' ? '績效分析' : '偏好設定'}
-              </h2>
-            </div>
         </div>
 
-        <div className="transition-all duration-700">
-          {activeView === 'CALENDAR' ? (
-            <div className="space-y-4">
-              <MonthSummary trades={trades} currentDate={currentDate} isPrivacyActive={isPrivacyActive} />
-              <TradeCalendar 
-                trades={trades} 
-                currentDate={currentDate} 
-                selectedDate={selectedDateKey} 
-                onDateChange={setCurrentDate} 
-                onSelectDay={setSelectedDateKey} 
-                onSelectTrade={setSelectedTrade} 
-                settings={settings}
-                isPrivacyActive={isPrivacyActive}
-              />
-              {selectedDateKey && (
-                <div className="animate-in slide-in-from-bottom-4 duration-500 px-2">
-                  <div className="flex items-center gap-2 mb-4">
-                    <History size={14} className="text-blue-900/80" />
-                    <h3 className="text-xs font-black text-blue-900/90 uppercase tracking-wider">{selectedDateKey}</h3>
-                    <div className="h-px flex-1 bg-slate-200"></div>
-                  </div>
-                  {tradesForSelectedDay.length > 0 ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                      {tradesForSelectedDay.map(trade => (
-                        <div key={trade.id} onClick={() => setSelectedTrade(trade)} className="group bg-white border border-slate-200/60 rounded-[1.5rem] p-4 cursor-pointer hover:shadow-lg transition-all duration-300 flex flex-col gap-3 overflow-hidden">
-                          <div className="flex justify-between items-center">
-                              <span className="font-extrabold text-slate-900 mono text-base uppercase tracking-tight">{trade.symbol}</span>
-                              <span className={`font-black mono text-sm ${trade.status === 'OPEN' ? 'text-blue-400' : trade.pnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
-                                {trade.status === 'OPEN' ? 'OPEN' : isPrivacyActive ? '••••' : `$${Math.abs(trade.pnl).toLocaleString()}`}
-                              </span>
-                          </div>
-                          <div className="flex flex-wrap gap-1">
-                            {trade.session && <span className={`px-1.5 py-0.5 ${appMode === 'JOURNAL' ? 'bg-blue-100 text-blue-900' : 'bg-indigo-100 text-indigo-900'} rounded-lg text-[7px] font-black uppercase tracking-tight`}>{trade.session}</span>}
-                            {trade.tags?.slice(0, 3).map(tag => <span key={tag} className="px-1.5 py-0.5 bg-slate-100 text-blue-900/60 rounded-lg text-[7px] font-black uppercase">#{tag}</span>)}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : <div className="bg-slate-50 border border-slate-100 border-dashed rounded-[2rem] p-8 text-center text-blue-900/60 text-[10px] font-black uppercase tracking-widest">今日無紀錄</div>}
-                </div>
-              )}
-            </div>
-          ) : activeView === 'CATEGORIES' ? <CategoriesView trades={trades} onSelectTrade={setSelectedTrade} isPrivacyActive={isPrivacyActive} /> : activeView === 'ANALYTICS' ? <AnalyticsView trades={trades} isPrivacyActive={isPrivacyActive} /> : <SettingsView settings={settings} onUpdateSettings={setSettings} />}
-        </div>
+        {activeView === 'CALENDAR' ? (
+          <div className="space-y-4">
+            <MonthSummary trades={trades} currentDate={currentDate} isPrivacyActive={isPrivacyActive} />
+            <TradeCalendar trades={trades} currentDate={currentDate} selectedDate={selectedDateKey} onDateChange={setCurrentDate} onSelectDay={setSelectedDateKey} onSelectTrade={setSelectedTrade} settings={settings} isPrivacyActive={isPrivacyActive} />
+          </div>
+        ) : activeView === 'CATEGORIES' ? <CategoriesView trades={trades} onSelectTrade={setSelectedTrade} /> : 
+            activeView === 'ANALYTICS' ? <AnalyticsView trades={trades} isPrivacyActive={isPrivacyActive} /> : 
+            activeView === 'ADMIN_PANEL' ? <AdminPanelView onBack={() => setActiveView('SETTINGS')} currentUserRole={userProfile?.role} /> : 
+            <SettingsView settings={settings} onUpdateSettings={setSettings} isAdmin={isAdmin} onEnterAdmin={() => setActiveView('ADMIN_PANEL')} />}
       </main>
 
-      {/* 真正吸底的全寬導航欄 */}
-      <nav className="fixed bottom-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-3xl border-t border-slate-200 shadow-[0_-10px_40px_-15px_rgba(0,0,0,0.1)]">
-        <div className="max-w-md mx-auto px-6 flex items-end justify-between" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 16px) + 8px)', paddingTop: '12px' }}>
-          <button 
-            onClick={() => { setActiveView('CALENDAR'); setSelectedDateKey(null); }} 
-            className={`flex-1 flex flex-col items-center justify-center gap-1.5 transition-all active:scale-90 ${activeView === 'CALENDAR' ? themeText : 'text-slate-400'}`}
-          >
-            <Calendar size={22} strokeWidth={activeView === 'CALENDAR' ? 2.5 : 2} />
-            <span className="text-[9px] font-black uppercase tracking-tighter">首頁</span>
-            {activeView === 'CALENDAR' && <div className={`w-1 h-1 rounded-full ${themeBg}`}></div>}
+      <nav className="fixed bottom-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-3xl border-t border-slate-200">
+        <div className="max-w-screen-md mx-auto px-4 flex items-end justify-between py-3">
+          <button onClick={() => { setActiveView('CALENDAR'); setSelectedDateKey(null); }} className={`flex-1 flex flex-col items-center gap-1 ${activeView === 'CALENDAR' ? themeText : 'text-slate-400'}`}>
+            <Calendar size={22} /><span className="text-[9px] font-black uppercase">日曆</span>
           </button>
-          
-          <button 
-            onClick={() => setActiveView('CATEGORIES')} 
-            className={`flex-1 flex flex-col items-center justify-center gap-1.5 transition-all active:scale-90 ${activeView === 'CATEGORIES' ? themeText : 'text-slate-400'}`}
-          >
-            <Shapes size={22} strokeWidth={activeView === 'CATEGORIES' ? 2.5 : 2} />
-            <span className="text-[9px] font-black uppercase tracking-tighter">分類</span>
-            {activeView === 'CATEGORIES' && <div className={`w-1 h-1 rounded-full ${themeBg}`}></div>}
+          <button onClick={() => setActiveView('CATEGORIES')} className={`flex-1 flex flex-col items-center gap-1 ${activeView === 'CATEGORIES' ? themeText : 'text-slate-400'}`}>
+            <Shapes size={22} /><span className="text-[9px] font-black uppercase">分類</span>
           </button>
-          
           <div className="flex-1 flex justify-center -mt-10">
-            <button 
-              onClick={() => setIsAddModalOpen(true)} 
-              className={`w-14 h-14 ${appMode === 'JOURNAL' ? 'bg-slate-900' : 'bg-indigo-900'} rounded-full flex items-center justify-center text-white shadow-[0_15px_30px_-5px_rgba(0,0,0,0.2)] hover:scale-110 active:scale-95 transition-all border-4 border-white`}
-            >
-              <Plus size={30} strokeWidth={3} />
-            </button>
+            <button onClick={() => setIsAddModalOpen(true)} className={`w-14 h-14 ${appMode === 'JOURNAL' ? 'bg-slate-900' : 'bg-indigo-900'} rounded-full flex items-center justify-center text-white border-4 border-white shadow-xl`}><Plus size={30} strokeWidth={3} /></button>
           </div>
-          
-          <button 
-            onClick={() => setActiveView('ANALYTICS')} 
-            className={`flex-1 flex flex-col items-center justify-center gap-1.5 transition-all active:scale-90 ${activeView === 'ANALYTICS' ? themeText : 'text-slate-400'}`}
-          >
-            <BarChart3 size={22} strokeWidth={activeView === 'ANALYTICS' ? 2.5 : 2} />
-            <span className="text-[9px] font-black uppercase tracking-tighter">分析</span>
-            {activeView === 'ANALYTICS' && <div className={`w-1 h-1 rounded-full ${themeBg}`}></div>}
+          <button onClick={() => setActiveView('ANALYTICS')} className={`flex-1 flex flex-col items-center gap-1 ${activeView === 'ANALYTICS' ? themeText : 'text-slate-400'}`}>
+            <BarChart3 size={22} /><span className="text-[9px] font-black uppercase">分析</span>
           </button>
-          
-          <button 
-            onClick={() => setActiveView('SETTINGS')} 
-            className={`flex-1 flex flex-col items-center justify-center gap-1.5 transition-all active:scale-90 ${activeView === 'SETTINGS' ? themeText : 'text-slate-400'}`}
-          >
-            <SettingsIcon size={22} strokeWidth={activeView === 'SETTINGS' ? 2.5 : 2} />
-            <span className="text-[9px] font-black uppercase tracking-tighter">設定</span>
-            {activeView === 'SETTINGS' && <div className={`w-1 h-1 rounded-full ${themeBg}`}></div>}
+          <button onClick={() => setActiveView('SETTINGS')} className={`flex-1 flex flex-col items-center gap-1 ${activeView === 'SETTINGS' || activeView === 'ADMIN_PANEL' ? themeText : 'text-slate-400'}`}>
+            <SettingsIcon size={22} /><span className="text-[9px] font-black uppercase">設定</span>
           </button>
         </div>
       </nav>
 
-      {isAddModalOpen && <AddTradeModal onClose={() => setIsAddModalOpen(false)} onSave={handleAddTrade} settings={settings} onUpdateSettings={setSettings} />}
-      {selectedTrade && <TradeDetailModal trade={selectedTrade} onClose={() => setSelectedTrade(null)} onDelete={handleDeleteTrade} onUpdate={handleUpdateTrade} settings={settings} mode={appMode} isPrivacyActive={isPrivacyActive} />}
+      {isAddModalOpen && <AddTradeModal onClose={() => setIsAddModalOpen(false)} onSave={(t) => { setTrades(prev => [{...t, id: generateId()}, ...prev]); setIsAddModalOpen(false); }} settings={settings} onUpdateSettings={setSettings} />}
+      {selectedTrade && (
+        <TradeDetailModal 
+          trade={selectedTrade} 
+          onClose={() => setSelectedTrade(null)} 
+          onDelete={(id) => setTrades(prev => prev.filter(t => t.id !== id))} 
+          onUpdate={(t) => {
+            setTrades(prev => prev.map(old => old.id === t.id ? t : old));
+            setSelectedTrade(t); // 重要：更新詳情視窗正在顯示的資料引用，確保圖片能立即顯示
+          }} 
+          settings={settings} 
+          mode={appMode} 
+          isPrivacyActive={isPrivacyActive} 
+        />
+      )}
     </div>
   );
 };

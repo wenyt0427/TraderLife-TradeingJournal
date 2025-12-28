@@ -2,6 +2,8 @@
 export type TradeSide = 'LONG' | 'SHORT';
 export type AppMode = 'JOURNAL' | 'BACKTEST';
 export type TradeStatus = 'OPEN' | 'CLOSED';
+export type UserRole = 'USER' | 'ADMIN' | 'SUPER_ADMIN';
+export type AccountStatus = 'PENDING' | 'ACTIVE' | 'EXPIRED' | 'BLOCKED';
 
 export interface Viewport {
   x: number; // percentage 0-100
@@ -29,6 +31,26 @@ export interface Trade {
   notes: string;
   tags: string[];
   status?: TradeStatus;
+}
+
+export interface UserProfile {
+  uid: string;
+  email: string;
+  role: UserRole;
+  status: AccountStatus;
+  expiryDate: string | null; // ISO string or null for infinite
+  createdAt: string;
+  lastLogin: string;
+  isApproved: boolean;
+}
+
+export interface DiscountCode {
+  id?: string;
+  code: string;
+  type: 'AUTH' | 'ADMIN';
+  duration: string; // 可以是 "INFINITE" 或 具體數字天數 (如 "30")
+  isActive: boolean;
+  createdAt: string;
 }
 
 export interface DayStats {
@@ -61,4 +83,4 @@ export interface UserSettings {
   defaultTimePrecision: TimePrecisionMode;
 }
 
-export type ViewType = 'CALENDAR' | 'CATEGORIES' | 'ANALYTICS' | 'SETTINGS';
+export type ViewType = 'CALENDAR' | 'CATEGORIES' | 'ANALYTICS' | 'SETTINGS' | 'ADMIN_PANEL';

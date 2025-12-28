@@ -1,8 +1,8 @@
-
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Calendar, Target, Award, Info, Trash2, Clock, Zap, Edit2, Plus, Tag as TagIcon, Check, Image as ImageIcon, MapPin, AlignLeft, Share2, Maximize2, MessageSquare, Save, DollarSign, Crop, LayoutList, AlertCircle } from 'lucide-react';
 import { Trade, UserSettings, AppMode, Viewport } from '../types';
 import ShareTradeModal from './ShareTradeModal';
+import { compressImage } from '../imageUtils';
 
 interface TradeDetailModalProps {
   trade: Trade;
@@ -137,6 +137,7 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
   const [tempTags, setTempTags] = useState<string[]>(trade.tags || []);
   const [newTagInput, setNewTagInput] = useState('');
   const [imageRatios, setImageRatios] = useState<Record<number, number>>({});
+  const [isCompressing, setIsCompressing] = useState(false);
   
   const [tempPnl, setTempPnl] = useState<string>(trade.pnl === 0 ? '' : trade.pnl.toString());
   const [tempRr, setTempRr] = useState<string>(trade.rrRatio === 0 ? '' : trade.rrRatio.toString());
@@ -207,17 +208,28 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
     }
   };
 
-  const handleAddNewImages = (files: FileList | null) => {
+  const handleAddNewImages = async (files: FileList | null) => {
     if (!files || !onUpdate) return;
-    Array.from(files).forEach(file => {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const newImageData = reader.result as string;
-        onUpdate({ ...trade, images: [...(trade.images || []), { data: newImageData, description: '' }] });
-        setActiveImageIndex((trade.images?.length || 0));
-      };
-      reader.readAsDataURL(file);
-    });
+    setIsCompressing(true);
+    
+    try {
+      const fileArray = Array.from(files);
+      const newImages = [...(trade.images || [])];
+      
+      for (const file of fileArray) {
+        // 使用壓縮引擎處理圖片
+        const compressedData = await compressImage(file);
+        newImages.push({ data: compressedData, description: '' });
+      }
+      
+      onUpdate({ ...trade, images: newImages });
+      setActiveImageIndex(newImages.length - 1);
+    } catch (err) {
+      console.error("Image processing failed:", err);
+      alert("圖片處理失敗，請重試。");
+    } finally {
+      setIsCompressing(false);
+    }
   };
 
   const updateImageDescription = (index: number, description: string) => { if (onUpdate) { const newImages = trade.images.map((img, i) => i === index ? { ...img, description } : img); onUpdate({ ...trade, images: newImages }); } };
@@ -371,7 +383,14 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
             <div className="space-y-6">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2"><div className="w-2 h-5 bg-blue-600 rounded-full"></div><h3 className="text-[11px] font-black text-slate-900 uppercase tracking-widest flex items-center gap-2"><ImageIcon size={14} className="text-blue-500" /> Chart Evidence</h3></div>
-                <div className="flex items-center gap-3"><label className="flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all cursor-pointer active:scale-95"><Plus size={14} strokeWidth={3} /> Add Chart<input type="file" multiple accept="image/*" className="hidden" onChange={e => handleAddNewImages(e.target.files)} /></label>{trade.images && trade.images.length > 1 && <div className="px-3 py-1 bg-slate-100 rounded-lg text-[10px] font-black text-blue-900/70 mono tracking-tighter">{activeImageIndex + 1} OF {trade.images.length}</div>}</div>
+                <div className="flex items-center gap-3">
+                  <label className={`flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all cursor-pointer active:scale-95 ${isCompressing ? 'opacity-50 pointer-events-none' : ''}`}>
+                    {isCompressing ? <div className="w-3.5 h-3.5 border-2 border-white/20 border-t-white rounded-full animate-spin"></div> : <Plus size={14} strokeWidth={3} />}
+                    {isCompressing ? '處理中...' : 'Add Chart'}
+                    <input type="file" multiple accept="image/*" className="hidden" onChange={e => handleAddNewImages(e.target.files)} disabled={isCompressing} />
+                  </label>
+                  {trade.images && trade.images.length > 1 && <div className="px-3 py-1 bg-slate-100 rounded-lg text-[10px] font-black text-blue-900/70 mono tracking-tighter">{activeImageIndex + 1} OF {trade.images.length}</div>}
+                </div>
               </div>
               {trade.images && trade.images.length > 0 ? (
                 <div className="relative group/carousel">

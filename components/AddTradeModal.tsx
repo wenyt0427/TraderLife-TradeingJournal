@@ -1,7 +1,7 @@
-
 import React, { useState, useRef, useEffect } from 'react';
 import { X, Check, DollarSign, Activity, Trash2, ChevronDown, Clock, Calendar as CalendarIcon, Type, Plus, Tag as TagIcon, Sparkles, Image as ImageIcon, MapPin, AlignLeft, Hash, Target, Save, Maximize2, Edit2, Crop, LayoutList } from 'lucide-react';
 import { Trade, TradeSide, UserSettings, TradeImage, Viewport, TradeStatus } from '../types';
+import { compressImage } from '../imageUtils';
 
 interface AddTradeModalProps {
   onClose: () => void;
@@ -149,6 +149,7 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
   const [images, setImages] = useState<TradeImage[]>([]);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [imageRatios, setImageRatios] = useState<Record<number, number>>({});
+  const [isCompressing, setIsCompressing] = useState(false);
 
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [isEditingDescription, setIsEditingDescription] = useState(false);
@@ -192,22 +193,27 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const handleFiles = (files: FileList | null) => {
+  const handleFiles = async (files: FileList | null) => {
     if (!files) return;
-    Array.from(files).forEach(file => {
-      if (file.size > 1024 * 1024 * 3.5) {
-        alert("圖片檔案過大 (建議小於 3.5MB)！");
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => {
+    setIsCompressing(true);
+    
+    try {
+      const fileArray = Array.from(files);
+      for (const file of fileArray) {
+        // 使用壓縮引擎處理圖片
+        const compressedData = await compressImage(file);
         setImages(prev => {
-          const newList = [...prev, { data: reader.result as string, description: '' }];
+          const newList = [...prev, { data: compressedData, description: '' }];
           setActiveImageIndex(newList.length - 1);
           return newList;
         });
-      };
-      reader.readAsDataURL(file);
-    });
+      }
+    } catch (err) {
+      console.error("Image processing failed:", err);
+      alert("圖片處理失敗，請重試。");
+    } finally {
+      setIsCompressing(false);
+    }
   };
 
   const removeImage = (index: number) => {
@@ -451,7 +457,11 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
                     <h3 className="text-[11px] font-black text-slate-900 uppercase tracking-widest flex items-center gap-2"><ImageIcon size={14} className="text-blue-500" /> Chart Evidence</h3>
                   </div>
                   <div className="flex items-center gap-3">
-                    <label className="flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all cursor-pointer active:scale-95"><Plus size={14} strokeWidth={3} /> Add Chart<input type="file" multiple accept="image/*" className="hidden" onChange={(e) => handleFiles(e.target.files)} /></label>
+                    <label className={`flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all cursor-pointer active:scale-95 ${isCompressing ? 'opacity-50 pointer-events-none' : ''}`}>
+                      {isCompressing ? <div className="w-3.5 h-3.5 border-2 border-white/20 border-t-white rounded-full animate-spin"></div> : <Plus size={14} strokeWidth={3} />}
+                      {isCompressing ? '處理中...' : 'Add Chart'}
+                      <input type="file" multiple accept="image/*" className="hidden" onChange={(e) => handleFiles(e.target.files)} disabled={isCompressing} />
+                    </label>
                     {images.length > 1 && <div className="px-3 py-1 bg-slate-100 rounded-lg text-[10px] font-black text-blue-900/70 mono tracking-tighter">{activeImageIndex + 1} OF {images.length}</div>}
                   </div>
                 </div>
