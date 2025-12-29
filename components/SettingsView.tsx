@@ -1,7 +1,7 @@
 
 import React, { useState } from 'react';
 import { UserSettings, UserProfile, SyncStatus, SyncProgress } from '../types';
-import { Plus, X, Box, Target, ChevronDown, Eye, EyeOff, Clock, Calendar as CalendarIcon, Tag as TagIcon, MapPin, PenTool, Settings as SettingsIcon, AlertCircle, Trash2, ShieldCheck, User, Calendar, Cloud, RefreshCw, CheckCircle2, AlertTriangle, CloudDownload } from 'lucide-react';
+import { Plus, X, Box, Target, ChevronDown, Eye, EyeOff, Clock, Calendar as CalendarIcon, Tag as TagIcon, MapPin, PenTool, Settings as SettingsIcon, AlertCircle, Trash2, ShieldCheck, User, Calendar, Cloud, RefreshCw, CheckCircle2, AlertTriangle, CloudDownload, CloudAlert } from 'lucide-react';
 
 interface SettingsViewProps {
   settings: UserSettings;
@@ -22,6 +22,15 @@ type DeleteConfirmState = {
   value: string | number;
   label: string;
 } | null;
+
+const formatSize = (bytesStr?: string) => {
+  if (!bytesStr) return '未知';
+  const bytes = parseInt(bytesStr);
+  if (isNaN(bytes)) return '未知';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
 
 const SettingsView: React.FC<SettingsViewProps> = ({ 
   settings, 
@@ -110,13 +119,13 @@ const SettingsView: React.FC<SettingsViewProps> = ({
       <div className="glass-card rounded-[1.5rem] shadow-sm border border-slate-100 overflow-hidden">
         <button onClick={() => setIsCloudExpanded(!isCloudExpanded)} className="w-full flex items-center justify-between p-5 hover:bg-slate-50/50 transition-colors">
           <div className="flex items-center gap-4">
-            <div className={`p-2.5 rounded-2xl shadow-lg transition-all ${isSyncing ? 'bg-blue-600 text-white animate-pulse' : syncStatus === 'SUCCESS' ? 'bg-emerald-500 text-white' : 'bg-slate-900 text-white'}`}>
-              {isRecovering ? <CloudDownload size={20} /> : isSyncing ? <RefreshCw size={20} className="animate-spin" /> : <Cloud size={20} />}
+            <div className={`p-2.5 rounded-2xl shadow-lg transition-all ${isSyncing ? 'bg-blue-600 text-white animate-pulse' : syncStatus === 'SUCCESS' ? 'bg-emerald-500 text-white' : syncStatus === 'UNAUTHORIZED' ? 'bg-rose-500 text-white' : 'bg-slate-900 text-white'}`}>
+              {isRecovering ? <CloudDownload size={20} /> : isSyncing ? <RefreshCw size={20} className="animate-spin" /> : syncStatus === 'UNAUTHORIZED' ? <CloudAlert size={20} /> : <Cloud size={20} />}
             </div>
             <div className="text-left">
               <h2 className="text-base font-black text-slate-900 tracking-tight">雲端備份與同步</h2>
               <p className="text-[9px] font-black text-blue-900/70 uppercase tracking-widest">
-                {isRecovering ? '正在拉取雲端備份...' : isSyncing ? '正在傳輸數據...' : syncStatus === 'SUCCESS' ? '備份已更新' : 'Google Drive 個人庫備份'}
+                {syncStatus === 'UNAUTHORIZED' ? '授權已過期' : isRecovering ? '正在拉取雲端備份...' : isSyncing ? '正在傳輸數據...' : syncStatus === 'SUCCESS' ? '備份已更新' : 'Google Drive 個人庫備份'}
               </p>
             </div>
           </div>
@@ -127,7 +136,16 @@ const SettingsView: React.FC<SettingsViewProps> = ({
           <div className="h-px bg-slate-50 mb-5 w-full"></div>
           
           <div className="space-y-4">
-            {/* 進度顯示區域 */}
+            {syncStatus === 'UNAUTHORIZED' && (
+              <div className="p-4 bg-rose-50 border border-rose-100 rounded-2xl flex items-start gap-3">
+                <AlertTriangle size={16} className="text-rose-500 mt-0.5 shrink-0" />
+                <div className="space-y-1">
+                  <span className="text-[10px] font-black text-rose-600 uppercase tracking-widest block">授權過期</span>
+                  <p className="text-[9px] text-rose-500 font-bold leading-relaxed uppercase">您的 Google Drive 授權已失效，背景同步已停止。請點擊「手動同步」重新登入。</p>
+                </div>
+              </div>
+            )}
+
             {isSyncing && (
               <div className="p-4 bg-blue-50/50 border border-blue-100 rounded-2xl animate-in fade-in duration-300">
                 <div className="flex items-center justify-between mb-2">
@@ -147,6 +165,10 @@ const SettingsView: React.FC<SettingsViewProps> = ({
               <div className="flex items-center justify-between">
                 <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest">最後同步時間</span>
                 <span className="text-[10px] font-black text-slate-900 mono">{settings.lastSyncedAt ? new Date(settings.lastSyncedAt).toLocaleString() : '從未同步'}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest">目前使用容量</span>
+                <span className="text-[10px] font-black text-blue-600 mono">{formatSize(settings.cloudUsedSize)}</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest">備份位置</span>
@@ -177,10 +199,9 @@ const SettingsView: React.FC<SettingsViewProps> = ({
             </div>
             
             <p className="text-[8px] text-slate-400 font-bold uppercase tracking-tighter leading-relaxed">
-              * 自動同步僅在有權限時背景執行。若同步失敗，請點擊「手動同步」重新登入授權。
+              * 自動同步僅在有權限時背景執行。若同步失敗或授權過期，請點擊「手動同步」重新授權。
             </p>
 
-            {/* 危險區域 */}
             <div className="pt-6 border-t border-slate-100">
               <div className="flex items-center gap-2 mb-3">
                 <AlertTriangle size={14} className="text-rose-500" />
@@ -259,7 +280,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       </div>
 
-      {/* 帳號資訊區塊 (已摺疊) */}
+      {/* 帳號資訊區塊 */}
       {userProfile && (
         <div className="glass-card rounded-[1.5rem] shadow-sm border border-slate-100 overflow-hidden">
           <button onClick={() => setIsAccountInfoExpanded(!isAccountInfoExpanded)} className="w-full flex items-center justify-between p-5 hover:bg-slate-50/50 transition-colors">
@@ -336,7 +357,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       )}
 
-      {/* 常規刪除確認 (標籤/商品等) */}
+      {/* 常規刪除確認 */}
       {confirmDelete && (
         <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-slate-950/40 backdrop-blur-md">
           <div className="w-full max-w-xs bg-white rounded-[2rem] p-6 text-center shadow-2xl border border-slate-200">
@@ -351,7 +372,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
       )}
 
-      {/* 工廠重置 - 刪除全部資料確認視窗 */}
+      {/* 工廠重置確認 */}
       {showWipeModal && (
         <div className="fixed inset-0 z-[3000] flex items-center justify-center p-6 bg-slate-950/70 backdrop-blur-xl animate-in fade-in duration-300">
           <div className="w-full max-w-sm bg-white rounded-[2.5rem] p-8 text-center shadow-2xl border border-rose-100 animate-in zoom-in duration-300">

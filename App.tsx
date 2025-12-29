@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Plus, Calendar, BarChart3, History, Sparkles, Settings as SettingsIcon, Eye, EyeOff, LogOut, ShieldAlert, Shapes, ShieldCheck, Cloud, RefreshCw, CheckCircle2 } from 'lucide-react';
+import { Plus, Calendar, BarChart3, History, Sparkles, Settings as SettingsIcon, Eye, EyeOff, LogOut, ShieldAlert, Shapes, ShieldCheck, Cloud, RefreshCw, CheckCircle2, CloudAlert } from 'lucide-react';
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 import { doc, onSnapshot, collection, query, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 import { auth, db as firestoreDb } from './firebase';
@@ -28,6 +28,15 @@ const generateId = () => {
   return Math.random().toString(36).substring(2, 15) + Date.now().toString(36);
 };
 
+const formatSize = (bytesStr?: string) => {
+  if (!bytesStr) return '';
+  const bytes = parseInt(bytesStr);
+  if (isNaN(bytes)) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+};
+
 const App: React.FC = () => {
   const [appMode, setAppMode] = useState<AppMode>('JOURNAL');
   const [activeView, setActiveView] = useState<ViewType>('CALENDAR');
@@ -46,7 +55,8 @@ const App: React.FC = () => {
   const [syncProgress, setSyncProgress] = useState<SyncProgress>({ percentage: 0, message: '' });
   const [showRecovery, setShowRecovery] = useState(false);
   const [isRecovering, setIsRecovering] = useState(false);
-  const [cloudBackupInfo, setCloudBackupInfo] = useState<{ date: string; count: number } | null>(null);
+  const [cloudBackupInfo, setCloudBackupInfo] = useState<{ date: string; count: number; size?: string } | null>(null);
+  const [pendingRestoreData, setPendingRestoreData] = useState<{ trades: Trade[], settings: UserSettings } | null>(null);
   const syncTimerRef = useRef<number | null>(null);
 
   const [settings, setSettings] = useState<UserSettings>({
@@ -71,36 +81,39 @@ const App: React.FC = () => {
     return userProfile?.role === 'ADMIN' || userProfile?.role === 'SUPER_ADMIN';
   }, [currentUser, userProfile]);
 
-  // 初始化 Google API
+  // 初始化 Google API 並檢查授權狀態
   useEffect(() => {
-    initGoogleDriveApi().catch(err => console.error("GAPI Init Error:", err));
+    initGoogleDriveApi().then(() => {
+      const gToken = (window as any).gapi.client.getToken();
+      if (!gToken || !gToken.access_token) {
+        setSyncStatus('UNAUTHORIZED');
+      }
+    }).catch(err => console.error("GAPI Init Error:", err));
   }, []);
 
   // Sync to Cloud
   const syncToCloud = async (currentTrades: Trade[], currentSettings: UserSettings, interactive: boolean = true) => {
     if (!currentUser) return;
     
-    // 如果是背景同步，且目前沒有進行中且沒有顯式交互，我們不要打擾使用者
-    if (!interactive && syncStatus !== 'IDLE') return;
+    if (!interactive && syncStatus === 'SYNCING') return;
 
     setSyncStatus('SYNCING');
     setSyncProgress({ percentage: 0, message: '連線中...' });
     
     try {
-      const lastSyncedAt = await syncTradesToDrive(currentTrades, currentSettings, (percentage, message) => {
+      const result = await syncTradesToDrive(currentTrades, currentSettings, (percentage, message) => {
         setSyncProgress({ percentage, message });
       }, interactive);
       
-      const newSettings = { ...currentSettings, lastSyncedAt };
+      const newSettings = { ...currentSettings, lastSyncedAt: result.updatedAt, cloudUsedSize: result.size };
       setSettings(newSettings);
       if (dbInstance) await dbInstance.saveSettings(newSettings);
       
       setSyncStatus('SUCCESS');
       setTimeout(() => setSyncStatus('IDLE'), 3000);
     } catch (e: any) {
-      // 背景同步失敗（通常是沒 Token）不需要報錯
       if (e.message === "No existing token for background sync") {
-        setSyncStatus('IDLE');
+        setSyncStatus('UNAUTHORIZED');
         return;
       }
       
@@ -118,42 +131,67 @@ const App: React.FC = () => {
     if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
     
     syncTimerRef.current = window.setTimeout(() => {
-      // 自動同步使用背景模式 (interactive = false)
       syncToCloud(trades, settings, false);
-    }, 15000); // 增加到 15s 以減少頻率
+    }, 15000);
 
     return () => {
       if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
     };
   }, [trades, settings, isInitialized, currentUser]);
 
-  // Disaster Recovery Logic
+  // Disaster Recovery / Manual Restore Logic - Step 1: Detect Info
   const handleRestoreFromCloud = async (interactive: boolean = true) => {
     if (!currentUser || !dbInstance) return;
     setIsRecovering(true);
-    setSyncProgress({ percentage: 0, message: '準備還原...' });
+    setSyncProgress({ percentage: 0, message: '讀取雲端存檔...' });
     
     try {
       const backup = await fetchBackupFromDrive((percentage, message) => {
         setSyncProgress({ percentage, message });
       }, interactive);
       
-      if (backup && backup.trades) {
-        await dbInstance.clearAllData();
-        await dbInstance.bulkAddTrades(backup.trades);
-        await dbInstance.saveSettings(backup.settings);
-        setTrades(backup.trades);
-        setSettings(backup.settings);
-        if (interactive) alert("資料還原成功！");
+      if (backup && backup.data && backup.data.trades) {
+        setPendingRestoreData(backup.data);
+        setCloudBackupInfo({ 
+          date: backup.modifiedTime, 
+          count: backup.data.trades.length,
+          size: backup.size
+        });
+        setShowRecovery(true);
       } else {
-        if (interactive) alert("雲端查無備份檔案。");
+        if (interactive) alert("雲端查圍備份檔案。");
+        setIsInitialized(true);
       }
+    } catch (e) {
+      console.error("Restore detection failed:", e);
+      if (interactive) alert("檢索失敗，請檢查 Google 授權或網路連線。");
+      setIsInitialized(true);
+    } finally {
+      setIsRecovering(false);
+      setSyncProgress({ percentage: 0, message: '' });
+    }
+  };
+
+  // Step 2: Finalize Restore
+  const finalizeRestore = async () => {
+    if (!pendingRestoreData || !dbInstance) return;
+    setIsRecovering(true);
+    setSyncProgress({ percentage: 50, message: '正在覆蓋本地數據...' });
+    
+    try {
+      await dbInstance.clearAllData();
+      await dbInstance.bulkAddTrades(pendingRestoreData.trades);
+      await dbInstance.saveSettings(pendingRestoreData.settings);
       
+      setTrades(pendingRestoreData.trades);
+      setSettings(pendingRestoreData.settings);
+      setPendingRestoreData(null);
       setShowRecovery(false);
       setIsInitialized(true);
+      alert("資料還原成功！");
     } catch (e) {
-      console.error("Restore failed:", e);
-      if (interactive) alert("還原失敗，請檢查 Google 授權或網路連線。");
+      console.error("Finalize restore failed:", e);
+      alert("還原過程出錯，請重試。");
     } finally {
       setIsRecovering(false);
       setSyncProgress({ percentage: 0, message: '' });
@@ -216,11 +254,13 @@ const App: React.FC = () => {
         let idbTrades = await dbInstance.getAllTrades();
         let idbSettings = await dbInstance.getSettings();
 
-        // 取消自動還原提示，僅載入本地資料
         if (idbSettings) setSettings(idbSettings);
-        if (idbTrades.length > 0) setTrades(idbTrades);
-
-        setIsInitialized(true);
+        if (idbTrades.length > 0) {
+          setTrades(idbTrades);
+          setIsInitialized(true);
+        } else {
+          handleRestoreFromCloud(false);
+        }
       } catch (e) {
         console.error("Failed to load trades:", e);
         setIsInitialized(true);
@@ -257,7 +297,6 @@ const App: React.FC = () => {
     try {
       await dbInstance.clearAllData();
       setTrades([]);
-      // 同步空數據到雲端
       await syncToCloud([], settings, true);
     } catch (e) {
       console.error("Failed to clear all data:", e);
@@ -313,10 +352,13 @@ const App: React.FC = () => {
           <div className="flex items-center gap-1 sm:gap-2">
             <div 
               onClick={() => syncToCloud(trades, settings, true)}
-              className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl transition-all cursor-pointer ${syncStatus === 'SYNCING' ? 'bg-blue-50 text-blue-500' : syncStatus === 'SUCCESS' ? 'bg-emerald-50 text-emerald-500' : 'bg-slate-50 text-slate-400 hover:bg-slate-100'}`}
+              className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl transition-all cursor-pointer ${syncStatus === 'SYNCING' ? 'bg-blue-50 text-blue-500' : syncStatus === 'SUCCESS' ? 'bg-emerald-50 text-emerald-500' : syncStatus === 'UNAUTHORIZED' ? 'bg-rose-50 text-rose-500' : 'bg-slate-50 text-slate-400 hover:bg-slate-100'}`}
             >
-              {syncStatus === 'SYNCING' ? <RefreshCw size={14} className="animate-spin" /> : syncStatus === 'SUCCESS' ? <CheckCircle2 size={14} /> : <Cloud size={14} />}
-              <span className="hidden md:inline text-[7px] font-black uppercase tracking-widest">Personal Drive Safe</span>
+              {syncStatus === 'SYNCING' ? <RefreshCw size={14} className="animate-spin" /> : syncStatus === 'SUCCESS' ? <CheckCircle2 size={14} /> : syncStatus === 'UNAUTHORIZED' ? <CloudAlert size={14} /> : <Cloud size={14} />}
+              <div className="flex flex-col items-start leading-none">
+                <span className="hidden md:inline text-[7px] font-black uppercase tracking-widest">Personal Drive Safe</span>
+                {settings.cloudUsedSize && <span className="hidden md:inline text-[6px] font-bold text-slate-400 mono">{formatSize(settings.cloudUsedSize)}</span>}
+              </div>
             </div>
             
             <button onClick={() => setIsPrivacyActive(!isPrivacyActive)} className={`p-2 rounded-xl transition-all ${isPrivacyActive ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-400'}`}>
@@ -406,8 +448,8 @@ const App: React.FC = () => {
           backupInfo={cloudBackupInfo} 
           isLoading={isRecovering} 
           syncProgress={syncProgress}
-          onRestore={() => handleRestoreFromCloud(true)} 
-          onCancel={() => { setShowRecovery(false); setIsInitialized(true); }} 
+          onRestore={finalizeRestore} 
+          onCancel={() => { setShowRecovery(false); setIsInitialized(true); setPendingRestoreData(null); }} 
         />
       )}
     </div>

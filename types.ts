@@ -84,9 +84,10 @@ export interface UserSettings {
   pnlDisplayMode: PnlDisplayMode;
   defaultTimePrecision: TimePrecisionMode;
   lastSyncedAt?: string;
+  cloudUsedSize?: string;
 }
 
-export type SyncStatus = 'IDLE' | 'SYNCING' | 'SUCCESS' | 'ERROR';
+export type SyncStatus = 'IDLE' | 'SYNCING' | 'SUCCESS' | 'ERROR' | 'UNAUTHORIZED';
 
 export interface SyncProgress {
   percentage: number;
