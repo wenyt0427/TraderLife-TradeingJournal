@@ -53,15 +53,11 @@ const App: React.FC = () => {
   // Sync state
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('IDLE');
   const [syncProgress, setSyncProgress] = useState<SyncProgress>({ percentage: 0, message: '' });
+  const [countdown, setCountdown] = useState<number | null>(null);
   const [showRecovery, setShowRecovery] = useState(false);
   const [isRecovering, setIsRecovering] = useState(false);
   const [cloudBackupInfo, setCloudBackupInfo] = useState<{ date: string; count: number; size?: string } | null>(null);
   const [pendingRestoreData, setPendingRestoreData] = useState<{ trades: Trade[], settings: UserSettings } | null>(null);
-  
-  // New: Timer Sync State
-  const [countdown, setCountdown] = useState<number>(30);
-  const tradesRef = useRef<Trade[]>([]);
-  const settingsRef = useRef<UserSettings | null>(null);
 
   const [settings, setSettings] = useState<UserSettings>({
     frequentSymbols: ['BTCUSDT', 'XAUUSD', 'ETHUSDT', 'EURUSD'],
@@ -70,7 +66,7 @@ const App: React.FC = () => {
     frequentSessions: ['亞盤', '歐盤', '美盤'],
     pnlDisplayMode: 'ABBREVIATED',
     defaultTimePrecision: 'DATE_TIME',
-    syncInterval: 30
+    autoSyncInterval: 30
   });
   
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -86,17 +82,6 @@ const App: React.FC = () => {
     return userProfile?.role === 'ADMIN' || userProfile?.role === 'SUPER_ADMIN';
   }, [currentUser, userProfile]);
 
-  // Keep refs up to date
-  useEffect(() => { tradesRef.current = trades; }, [trades]);
-  useEffect(() => { 
-    settingsRef.current = settings;
-    // Update countdown if it's higher than the new interval
-    if (countdown > settings.syncInterval) {
-      setCountdown(settings.syncInterval);
-    }
-  }, [settings]);
-
-  // 初始化 Google API 並檢查授權狀態
   useEffect(() => {
     initGoogleDriveApi().then(() => {
       const gToken = (window as any).gapi.client.getToken();
@@ -106,7 +91,6 @@ const App: React.FC = () => {
     }).catch(err => console.error("GAPI Init Error:", err));
   }, []);
 
-  //單獨授權流程
   const handleAuthorize = async () => {
     setSyncStatus('SYNCING');
     setSyncProgress({ percentage: 0, message: '請求 Google 授權...' });
@@ -121,10 +105,8 @@ const App: React.FC = () => {
     }
   };
 
-  // Sync to Cloud
   const syncToCloud = async (currentTrades: Trade[], currentSettings: UserSettings, interactive: boolean = true) => {
     if (!currentUser) return;
-    
     if (!interactive && syncStatus === 'SYNCING') return;
 
     setSyncStatus('SYNCING');
@@ -146,7 +128,6 @@ const App: React.FC = () => {
         setSyncStatus('UNAUTHORIZED');
         return;
       }
-      
       console.error("Cloud Sync Failed:", e);
       setSyncStatus('ERROR');
       setSyncProgress({ percentage: 0, message: '同步失敗，請重試' });
@@ -154,29 +135,29 @@ const App: React.FC = () => {
     }
   };
 
-  // Fixed Timer-Based Sync (Interval Ticker)
+  // Time-based Sync Loop
   useEffect(() => {
-    if (!isInitialized || !currentUser) return;
+    if (!isInitialized || !currentUser || !settings.autoSyncInterval || syncStatus === 'SYNCING') {
+      if (!settings.autoSyncInterval) setCountdown(null);
+      return;
+    }
 
-    const ticker = setInterval(() => {
-      setCountdown(prev => {
-        if (prev <= 1) {
-          syncToCloud(tradesRef.current, settingsRef.current!, false);
-          return settingsRef.current?.syncInterval || 30;
-        }
-        return prev - 1;
-      });
-    }, 1000);
+    if (syncStatus === 'IDLE') {
+      setCountdown(settings.autoSyncInterval);
+      const timer = setInterval(() => {
+        setCountdown(prev => {
+          if (prev === null || prev <= 0) return 0;
+          if (prev === 1) {
+            syncToCloud(trades, settings, false);
+            return 0;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+      return () => clearInterval(timer);
+    }
+  }, [isInitialized, currentUser, settings.autoSyncInterval, syncStatus, trades, settings]);
 
-    return () => clearInterval(ticker);
-  }, [isInitialized, currentUser]);
-
-  const handleManualSync = async () => {
-    await syncToCloud(trades, settings, true);
-    setCountdown(settings.syncInterval);
-  };
-
-  // Disaster Recovery / Manual Restore Logic - Step 1: Detect Info
   const handleRestoreFromCloud = async (interactive: boolean = true) => {
     if (!currentUser || !dbInstance) return;
     setIsRecovering(true);
@@ -209,7 +190,6 @@ const App: React.FC = () => {
     }
   };
 
-  // Step 2: Finalize Restore
   const finalizeRestore = async () => {
     if (!pendingRestoreData || !dbInstance) return;
     setIsRecovering(true);
@@ -235,19 +215,16 @@ const App: React.FC = () => {
     }
   };
 
-  // 初始化持久化請求
   useEffect(() => {
     if (navigator.storage && navigator.storage.persist) {
       navigator.storage.persist().then(persistent => {
-        if (persistent) console.log("Storage will not be cleared except by explicit user action");
-        else console.log("Storage may be cleared under storage pressure.");
+        if (persistent) console.log("Storage is persistent");
       });
     }
   }, []);
 
   useEffect(() => {
     let unsubProfile: (() => void) | undefined;
-
     const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
       setCurrentUser(user);
       if (user) {
@@ -269,14 +246,12 @@ const App: React.FC = () => {
         if (unsubProfile) unsubProfile();
       }
     });
-
     return () => {
       unsubscribeAuth();
       if (unsubProfile) unsubProfile();
     };
   }, []);
 
-  // 讀取與遷移邏輯
   useEffect(() => {
     const loadData = async () => {
       if (authLoading || !dbInstance || !userProfile || (userProfile.status !== 'ACTIVE' && !isAdmin)) {
@@ -286,12 +261,10 @@ const App: React.FC = () => {
         }
         return;
       }
-
       try {
         let idbTrades = await dbInstance.getAllTrades();
         let idbSettings = await dbInstance.getSettings();
-
-        if (idbSettings) setSettings(prev => ({ ...prev, ...idbSettings }));
+        if (idbSettings) setSettings(idbSettings);
         if (idbTrades.length > 0) {
           setTrades(idbTrades);
           setIsInitialized(true);
@@ -303,9 +276,8 @@ const App: React.FC = () => {
         setIsInitialized(true);
       }
     };
-
     loadData();
-  }, [dbInstance, userProfile, appMode, isAdmin, authLoading]);
+  }, [dbInstance, userProfile, isAdmin, authLoading]);
 
   const handleSaveTrade = async (t: Omit<Trade, 'id'>) => {
     if (!dbInstance) return;
@@ -334,7 +306,7 @@ const App: React.FC = () => {
     try {
       await dbInstance.clearAllData();
       setTrades([]);
-      await handleManualSync();
+      await syncToCloud([], settings, true);
     } catch (e) {
       console.error("Failed to clear all data:", e);
       alert("清除資料失敗，請重試。");
@@ -388,15 +360,15 @@ const App: React.FC = () => {
           </div>
           <div className="flex items-center gap-1 sm:gap-2">
             <div 
-              onClick={handleManualSync}
+              onClick={() => syncToCloud(trades, settings, false)}
               className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl transition-all cursor-pointer ${syncStatus === 'SYNCING' ? 'bg-blue-50 text-blue-500' : syncStatus === 'SUCCESS' ? 'bg-emerald-50 text-emerald-500' : syncStatus === 'UNAUTHORIZED' ? 'bg-rose-50 text-rose-500' : 'bg-slate-50 text-slate-400 hover:bg-slate-100'}`}
             >
               {syncStatus === 'SYNCING' ? <RefreshCw size={14} className="animate-spin" /> : syncStatus === 'SUCCESS' ? <CheckCircle2 size={14} /> : syncStatus === 'UNAUTHORIZED' ? <CloudAlert size={14} /> : <Cloud size={14} />}
+              {countdown !== null && syncStatus === 'IDLE' && countdown > 0 && (
+                <span className="text-[9px] font-black mono text-blue-500/70 ml-0.5">{countdown}s</span>
+              )}
               <div className="flex flex-col items-start leading-none">
-                <div className="flex items-center gap-1">
-                  <span className="hidden md:inline text-[7px] font-black uppercase tracking-widest">Personal Drive Safe</span>
-                  {syncStatus === 'IDLE' && <span className="text-[7px] font-black text-blue-500 mono bg-blue-50 px-1 rounded-sm">{countdown}s</span>}
-                </div>
+                <span className="hidden md:inline text-[7px] font-black uppercase tracking-widest">Personal Drive Safe</span>
                 {settings.cloudUsedSize && <span className="hidden md:inline text-[6px] font-bold text-slate-400 mono">{formatSize(settings.cloudUsedSize)}</span>}
               </div>
             </div>
@@ -444,7 +416,7 @@ const App: React.FC = () => {
               syncStatus={syncStatus}
               syncProgress={syncProgress}
               onAuthorize={handleAuthorize}
-              onManualSync={handleManualSync}
+              onManualSync={() => syncToCloud(trades, settings, false)}
               onRestoreBackup={() => handleRestoreFromCloud(false)}
               onDeleteAllData={handleDeleteAllData}
               isRecovering={isRecovering}

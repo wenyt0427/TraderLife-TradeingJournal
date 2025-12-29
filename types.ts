@@ -85,7 +85,7 @@ export interface UserSettings {
   defaultTimePrecision: TimePrecisionMode;
   lastSyncedAt?: string;
   cloudUsedSize?: string;
-  syncInterval: number; // In seconds
+  autoSyncInterval?: number; // seconds, 0 = manual
 }
 
 export type SyncStatus = 'IDLE' | 'SYNCING' | 'SUCCESS' | 'ERROR' | 'UNAUTHORIZED';

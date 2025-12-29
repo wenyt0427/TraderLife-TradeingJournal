@@ -172,26 +172,24 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                 <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest">目前使用容量</span>
                 <span className="text-[10px] font-black text-blue-600 mono">{formatSize(settings.cloudUsedSize)}</span>
               </div>
-              <div className="flex items-center justify-between pt-2 border-t border-slate-200/50">
-                <div className="flex flex-col">
-                  <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest">自動同步間隔</span>
-                  <span className="text-[8px] text-slate-400 font-bold">每隔多久自動備份一次</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <input 
-                    type="number" 
-                    min="15" 
-                    max="3600"
-                    value={settings.syncInterval}
-                    onChange={(e) => onUpdateSettings({ ...settings, syncInterval: parseInt(e.target.value) || 30 })}
-                    className="w-16 bg-white border border-slate-200 rounded-lg py-1 px-2 text-center text-xs font-black mono focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-                  />
-                  <span className="text-[10px] font-black text-slate-600 uppercase">SEC</span>
-                </div>
-              </div>
             </div>
 
             <div className="flex flex-col gap-3">
+              <div className="space-y-1">
+                <label className="text-[8px] font-black text-slate-400 uppercase tracking-widest ml-1">自動同步頻率 (Auto Sync)</label>
+                <select 
+                  value={settings.autoSyncInterval ?? 30} 
+                  onChange={e => onUpdateSettings({...settings, autoSyncInterval: parseInt(e.target.value)})}
+                  className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-[10px] font-black text-slate-900 focus:outline-none"
+                >
+                  <option value={0}>手動同步 (關閉自動)</option>
+                  <option value={30}>30 秒</option>
+                  <option value={60}>1 分鐘</option>
+                  <option value={300}>5 分鐘</option>
+                  <option value={600}>10 分鐘</option>
+                </select>
+              </div>
+
               <button 
                 onClick={onAuthorize}
                 disabled={isSyncing}
@@ -398,7 +396,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
       {/* 工廠重置確認 */}
       {showWipeModal && (
         <div className="fixed inset-0 z-[3000] flex items-center justify-center p-6 bg-slate-950/70 backdrop-blur-xl animate-in fade-in duration-300">
-          <div className="w-full max-sm bg-white rounded-[2.5rem] p-8 text-center shadow-2xl border border-rose-100 animate-in zoom-in duration-300">
+          <div className="w-full max-w-sm bg-white rounded-[2.5rem] p-8 text-center shadow-2xl border border-rose-100 animate-in zoom-in duration-300">
             <div className="w-20 h-20 bg-rose-50 text-rose-500 rounded-full flex items-center justify-center mx-auto mb-6">
               <AlertTriangle size={40} strokeWidth={2.5} className="animate-pulse" />
             </div>
