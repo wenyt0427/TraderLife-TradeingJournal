@@ -19,7 +19,7 @@ import AuthView from './components/AuthView';
 import RecoveryModal from './components/RecoveryModal';
 import { Trade, ViewType, UserSettings, AppMode, UserProfile, SyncStatus, SyncProgress } from './types';
 import { TraderLifeDB } from './db';
-import { initGoogleDriveApi, syncTradesToDrive, fetchBackupFromDrive } from './lib/googleDrive';
+import { initGoogleDriveApi, syncTradesToDrive, fetchBackupFromDrive, authorizeDrive } from './lib/googleDrive';
 
 const generateId = () => {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -91,6 +91,21 @@ const App: React.FC = () => {
     }).catch(err => console.error("GAPI Init Error:", err));
   }, []);
 
+  //單獨授權流程
+  const handleAuthorize = async () => {
+    setSyncStatus('SYNCING');
+    setSyncProgress({ percentage: 0, message: '請求 Google 授權...' });
+    try {
+      await authorizeDrive();
+      setSyncStatus('SUCCESS');
+      setTimeout(() => setSyncStatus('IDLE'), 3000);
+    } catch (e) {
+      console.error("Authorization failed:", e);
+      setSyncStatus('UNAUTHORIZED');
+      setSyncProgress({ percentage: 0, message: '授權取消或失敗' });
+    }
+  };
+
   // Sync to Cloud
   const syncToCloud = async (currentTrades: Trade[], currentSettings: UserSettings, interactive: boolean = true) => {
     if (!currentUser) return;
@@ -119,7 +134,7 @@ const App: React.FC = () => {
       
       console.error("Cloud Sync Failed:", e);
       setSyncStatus('ERROR');
-      setSyncProgress({ percentage: 0, message: '同步失敗，請點擊重試' });
+      setSyncProgress({ percentage: 0, message: '同步失敗，請重試' });
       setTimeout(() => setSyncStatus('IDLE'), 5000);
     }
   };
@@ -351,7 +366,7 @@ const App: React.FC = () => {
           </div>
           <div className="flex items-center gap-1 sm:gap-2">
             <div 
-              onClick={() => syncToCloud(trades, settings, true)}
+              onClick={() => syncToCloud(trades, settings, false)}
               className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl transition-all cursor-pointer ${syncStatus === 'SYNCING' ? 'bg-blue-50 text-blue-500' : syncStatus === 'SUCCESS' ? 'bg-emerald-50 text-emerald-500' : syncStatus === 'UNAUTHORIZED' ? 'bg-rose-50 text-rose-500' : 'bg-slate-50 text-slate-400 hover:bg-slate-100'}`}
             >
               {syncStatus === 'SYNCING' ? <RefreshCw size={14} className="animate-spin" /> : syncStatus === 'SUCCESS' ? <CheckCircle2 size={14} /> : syncStatus === 'UNAUTHORIZED' ? <CloudAlert size={14} /> : <Cloud size={14} />}
@@ -403,8 +418,9 @@ const App: React.FC = () => {
               userProfile={userProfile}
               syncStatus={syncStatus}
               syncProgress={syncProgress}
-              onManualSync={() => syncToCloud(trades, settings, true)}
-              onRestoreBackup={() => handleRestoreFromCloud(true)}
+              onAuthorize={handleAuthorize}
+              onManualSync={() => syncToCloud(trades, settings, false)}
+              onRestoreBackup={() => handleRestoreFromCloud(false)}
               onDeleteAllData={handleDeleteAllData}
               isRecovering={isRecovering}
             />}

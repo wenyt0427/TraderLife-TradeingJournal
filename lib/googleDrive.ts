@@ -75,6 +75,10 @@ const getAccessToken = (onProgress?: (msg: string) => void, interactive: boolean
   });
 };
 
+export const authorizeDrive = async (): Promise<string> => {
+  return getAccessToken(undefined, true);
+};
+
 export const syncTradesToDrive = async (
   trades: Trade[], 
   settings: UserSettings,

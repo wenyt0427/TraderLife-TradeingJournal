@@ -1,7 +1,7 @@
 
 import React, { useState } from 'react';
 import { UserSettings, UserProfile, SyncStatus, SyncProgress } from '../types';
-import { Plus, X, Box, Target, ChevronDown, Eye, EyeOff, Clock, Calendar as CalendarIcon, Tag as TagIcon, MapPin, PenTool, Settings as SettingsIcon, AlertCircle, Trash2, ShieldCheck, User, Calendar, Cloud, RefreshCw, CheckCircle2, AlertTriangle, CloudDownload, CloudAlert } from 'lucide-react';
+import { Plus, X, Box, Target, ChevronDown, Eye, EyeOff, Clock, Calendar as CalendarIcon, Tag as TagIcon, MapPin, PenTool, Settings as SettingsIcon, AlertCircle, Trash2, ShieldCheck, User, Calendar, Cloud, RefreshCw, CheckCircle2, AlertTriangle, CloudDownload, CloudAlert, Key } from 'lucide-react';
 
 interface SettingsViewProps {
   settings: UserSettings;
@@ -11,6 +11,7 @@ interface SettingsViewProps {
   userProfile?: UserProfile | null;
   syncStatus: SyncStatus;
   syncProgress: SyncProgress;
+  onAuthorize: () => void;
   onManualSync: () => void;
   onRestoreBackup: () => void;
   onDeleteAllData: () => void;
@@ -40,6 +41,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
   userProfile, 
   syncStatus, 
   syncProgress,
+  onAuthorize,
   onManualSync, 
   onRestoreBackup,
   onDeleteAllData,
@@ -141,7 +143,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                 <AlertTriangle size={16} className="text-rose-500 mt-0.5 shrink-0" />
                 <div className="space-y-1">
                   <span className="text-[10px] font-black text-rose-600 uppercase tracking-widest block">授權過期</span>
-                  <p className="text-[9px] text-rose-500 font-bold leading-relaxed uppercase">您的 Google Drive 授權已失效，背景同步已停止。請點擊「手動同步」重新登入。</p>
+                  <p className="text-[9px] text-rose-500 font-bold leading-relaxed uppercase">您的 Google Drive 授權已失效，背景同步與手動功能已鎖定。請先點擊「Google 帳號授權」按鈕。</p>
                 </div>
               </div>
             )}
@@ -170,36 +172,40 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                 <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest">目前使用容量</span>
                 <span className="text-[10px] font-black text-blue-600 mono">{formatSize(settings.cloudUsedSize)}</span>
               </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest">備份位置</span>
-                <div className="flex items-center gap-1">
-                  <ShieldCheck size={12} className="text-emerald-500" />
-                  <span className="text-[10px] font-black text-emerald-600 uppercase">Google AppData (Private)</span>
-                </div>
-              </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="flex flex-col gap-3">
               <button 
-                onClick={onManualSync}
+                onClick={onAuthorize}
                 disabled={isSyncing}
-                className="py-4 bg-slate-900 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-50"
+                className={`py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-50 ${syncStatus === 'UNAUTHORIZED' ? 'bg-blue-600 text-white animate-pulse' : 'bg-slate-200 text-slate-700'}`}
               >
-                {isSyncing && !isRecovering ? <RefreshCw size={14} className="animate-spin" /> : <RefreshCw size={14} />}
-                手動同步備份
+                <Key size={14} />
+                Google 帳號授權 (Authorize)
               </button>
-              <button 
-                onClick={onRestoreBackup}
-                disabled={isSyncing}
-                className="py-4 bg-blue-600 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-50"
-              >
-                {isRecovering ? <RefreshCw size={14} className="animate-spin" /> : <CloudDownload size={14} />}
-                還原雲端數據
-              </button>
+
+              <div className="grid grid-cols-2 gap-3">
+                <button 
+                  onClick={onManualSync}
+                  disabled={isSyncing || syncStatus === 'UNAUTHORIZED'}
+                  className="py-4 bg-slate-900 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-30 disabled:grayscale"
+                >
+                  {isSyncing && !isRecovering ? <RefreshCw size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+                  手動同步備份
+                </button>
+                <button 
+                  onClick={onRestoreBackup}
+                  disabled={isSyncing || syncStatus === 'UNAUTHORIZED'}
+                  className="py-4 bg-blue-600 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-30 disabled:grayscale"
+                >
+                  {isRecovering ? <RefreshCw size={14} className="animate-spin" /> : <CloudDownload size={14} />}
+                  還原雲端數據
+                </button>
+              </div>
             </div>
             
             <p className="text-[8px] text-slate-400 font-bold uppercase tracking-tighter leading-relaxed">
-              * 自動同步僅在有權限時背景執行。若同步失敗或授權過期，請點擊「手動同步」重新授權。
+              * 您必須先完成「Google 帳號授權」才能進行手動同步或還原。
             </p>
 
             <div className="pt-6 border-t border-slate-100">
