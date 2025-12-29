@@ -38,8 +38,27 @@ export const initGoogleDriveApi = (): Promise<void> => {
   });
 };
 
-const getAccessToken = (onProgress?: (msg: string) => void): Promise<string> => {
+/**
+ * 獲取存取權杖
+ * @param onProgress 進度回報
+ * @param interactive 是否允許開啟彈窗 (自動同步應設為 false)
+ */
+const getAccessToken = (onProgress?: (msg: string) => void, interactive: boolean = true): Promise<string> => {
   return new Promise((resolve, reject) => {
+    const gToken = (window as any).gapi.client.getToken();
+    
+    // 如果已有 Token 且未過期，直接回傳
+    if (gToken && gToken.access_token) {
+      resolve(gToken.access_token);
+      return;
+    }
+
+    // 如果是自動同步且沒有 Token，直接拒絕，避免彈窗騷擾
+    if (!interactive) {
+      reject(new Error("No existing token for background sync"));
+      return;
+    }
+
     onProgress?.("等待 Google 授權中...");
     
     tokenClient.callback = (resp: any) => {
@@ -51,90 +70,94 @@ const getAccessToken = (onProgress?: (msg: string) => void): Promise<string> => 
       resolve(resp.access_token);
     };
 
-    const gToken = (window as any).gapi.client.getToken();
-    if (gToken === null) {
-      // 若無 Token，開啟彈窗。提示：手機瀏覽器若攔截彈窗，此處會卡死
-      tokenClient.requestAccessToken({ prompt: 'consent' });
-    } else {
-      tokenClient.requestAccessToken({ prompt: '' });
-    }
+    // 開啟授權彈窗
+    tokenClient.requestAccessToken({ prompt: 'consent' });
   });
 };
 
 export const syncTradesToDrive = async (
   trades: Trade[], 
   settings: UserSettings,
-  onProgress: (percentage: number, message: string) => void
+  onProgress: (percentage: number, message: string) => void,
+  interactive: boolean = true
 ): Promise<string> => {
-  onProgress(10, "啟動 Google 同步服務...");
-  await getAccessToken((msg) => onProgress(20, msg));
-  
-  onProgress(40, "正在讀取雲端金庫狀態...");
-  const fileName = 'traderlife_backup.json';
-  const fileContent = JSON.stringify({ trades, settings, updatedAt: new Date().toISOString() });
-  
-  // 1. Search for existing file in appDataFolder
-  const response = await (window as any).gapi.client.drive.files.list({
-    q: `name = '${fileName}' and parents in 'appDataFolder'`,
-    spaces: 'appDataFolder',
-    fields: 'files(id)',
-  });
-  
-  const files = response.result.files;
-  const fileId = files && files.length > 0 ? files[0].id : null;
-
-  onProgress(60, "封裝加密資料中...");
-  const boundary = '-------314159265358979323846';
-  const delimiter = "\r\n--" + boundary + "\r\n";
-  const close_delim = "\r\n--" + boundary + "--";
-
-  const metadata = {
-    name: fileName,
-    mimeType: 'application/json',
-    parents: fileId ? undefined : ['appDataFolder']
-  };
-
-  const multipartRequestBody =
-    delimiter +
-    'Content-Type: application/json; charset=UTF-8\r\n\r\n' +
-    JSON.stringify(metadata) +
-    delimiter +
-    'Content-Type: application/json\r\n\r\n' +
-    fileContent +
-    close_delim;
-
-  onProgress(80, "正在上傳至 Google Drive...");
-  if (fileId) {
-    // Update existing
-    await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=multipart`, {
-      method: 'PATCH',
-      headers: {
-        'Authorization': 'Bearer ' + (window as any).gapi.client.getToken().access_token,
-        'Content-Type': 'multipart/related; boundary=' + boundary
-      },
-      body: multipartRequestBody
+  try {
+    onProgress(10, "啟動 Google 同步服務...");
+    await getAccessToken((msg) => onProgress(20, msg), interactive);
+    
+    onProgress(40, "正在讀取雲端金庫狀態...");
+    const fileName = 'traderlife_backup.json';
+    const fileContent = JSON.stringify({ trades, settings, updatedAt: new Date().toISOString() });
+    
+    // 1. Search for existing file in appDataFolder
+    const response = await (window as any).gapi.client.drive.files.list({
+      q: `name = '${fileName}' and parents in 'appDataFolder'`,
+      spaces: 'appDataFolder',
+      fields: 'files(id)',
     });
-  } else {
-    // Create new
-    await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
-      method: 'POST',
-      headers: {
-        'Authorization': 'Bearer ' + (window as any).gapi.client.getToken().access_token,
-        'Content-Type': 'multipart/related; boundary=' + boundary
-      },
-      body: multipartRequestBody
-    });
+    
+    const files = response.result.files;
+    const fileId = files && files.length > 0 ? files[0].id : null;
+
+    onProgress(60, "封裝加密資料中...");
+    const boundary = '-------314159265358979323846';
+    const delimiter = "\r\n--" + boundary + "\r\n";
+    const close_delim = "\r\n--" + boundary + "--";
+
+    const metadata = {
+      name: fileName,
+      mimeType: 'application/json',
+      parents: fileId ? undefined : ['appDataFolder']
+    };
+
+    const multipartRequestBody =
+      delimiter +
+      'Content-Type: application/json; charset=UTF-8\r\n\r\n' +
+      JSON.stringify(metadata) +
+      delimiter +
+      'Content-Type: application/json\r\n\r\n' +
+      fileContent +
+      close_delim;
+
+    onProgress(80, "正在上傳至 Google Drive...");
+    if (fileId) {
+      // Update existing
+      await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=multipart`, {
+        method: 'PATCH',
+        headers: {
+          'Authorization': 'Bearer ' + (window as any).gapi.client.getToken().access_token,
+          'Content-Type': 'multipart/related; boundary=' + boundary
+        },
+        body: multipartRequestBody
+      });
+    } else {
+      // Create new
+      await fetch('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart', {
+        method: 'POST',
+        headers: {
+          'Authorization': 'Bearer ' + (window as any).gapi.client.getToken().access_token,
+          'Content-Type': 'multipart/related; boundary=' + boundary
+        },
+        body: multipartRequestBody
+      });
+    }
+    
+    onProgress(100, "同步完成！");
+    return new Date().toISOString();
+  } catch (e) {
+    if (e instanceof Error && e.message === "No existing token for background sync") {
+      throw e; // 直接往上丟
+    }
+    throw e;
   }
-  
-  onProgress(100, "同步完成！");
-  return new Date().toISOString();
 };
 
 export const fetchBackupFromDrive = async (
-  onProgress: (percentage: number, message: string) => void
+  onProgress: (percentage: number, message: string) => void,
+  interactive: boolean = true
 ): Promise<{ trades: Trade[], settings: UserSettings } | null> => {
   onProgress(20, "連線至 Google Drive...");
-  await getAccessToken((msg) => onProgress(30, msg));
+  await getAccessToken((msg) => onProgress(30, msg), interactive);
   
   onProgress(50, "正在檢索備份檔案...");
   const response = await (window as any).gapi.client.drive.files.list({

@@ -76,17 +76,20 @@ const App: React.FC = () => {
     initGoogleDriveApi().catch(err => console.error("GAPI Init Error:", err));
   }, []);
 
-  // Sync to Cloud (Personal Google Drive AppData)
-  const syncToCloud = async (currentTrades: Trade[], currentSettings: UserSettings) => {
+  // Sync to Cloud
+  const syncToCloud = async (currentTrades: Trade[], currentSettings: UserSettings, interactive: boolean = true) => {
     if (!currentUser) return;
+    
+    // 如果是背景同步，且目前沒有進行中且沒有顯式交互，我們不要打擾使用者
+    if (!interactive && syncStatus !== 'IDLE') return;
+
     setSyncStatus('SYNCING');
-    setSyncProgress({ percentage: 0, message: '準備同步...' });
+    setSyncProgress({ percentage: 0, message: '連線中...' });
     
     try {
-      console.log("Syncing to personal Google Drive AppData folder...");
       const lastSyncedAt = await syncTradesToDrive(currentTrades, currentSettings, (percentage, message) => {
         setSyncProgress({ percentage, message });
-      });
+      }, interactive);
       
       const newSettings = { ...currentSettings, lastSyncedAt };
       setSettings(newSettings);
@@ -94,23 +97,30 @@ const App: React.FC = () => {
       
       setSyncStatus('SUCCESS');
       setTimeout(() => setSyncStatus('IDLE'), 3000);
-    } catch (e) {
-      console.error("Personal Cloud Sync Failed:", e);
+    } catch (e: any) {
+      // 背景同步失敗（通常是沒 Token）不需要報錯
+      if (e.message === "No existing token for background sync") {
+        setSyncStatus('IDLE');
+        return;
+      }
+      
+      console.error("Cloud Sync Failed:", e);
       setSyncStatus('ERROR');
-      setSyncProgress({ percentage: 0, message: '同步失敗，請檢查彈窗攔截設定' });
+      setSyncProgress({ percentage: 0, message: '同步失敗，請點擊重試' });
       setTimeout(() => setSyncStatus('IDLE'), 5000);
     }
   };
 
-  // Debounced Sync Trigger
+  // Debounced Sync Trigger (Background mode)
   useEffect(() => {
     if (!isInitialized || !currentUser) return;
     
     if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
     
     syncTimerRef.current = window.setTimeout(() => {
-      syncToCloud(trades, settings);
-    }, 10000); // 10s debounce
+      // 自動同步使用背景模式 (interactive = false)
+      syncToCloud(trades, settings, false);
+    }, 15000); // 增加到 15s 以減少頻率
 
     return () => {
       if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
@@ -118,16 +128,15 @@ const App: React.FC = () => {
   }, [trades, settings, isInitialized, currentUser]);
 
   // Disaster Recovery Logic
-  const handleRestoreFromCloud = async () => {
+  const handleRestoreFromCloud = async (interactive: boolean = true) => {
     if (!currentUser || !dbInstance) return;
     setIsRecovering(true);
     setSyncProgress({ percentage: 0, message: '準備還原...' });
     
     try {
-      console.log("Restoring from personal Google Drive Vault...");
       const backup = await fetchBackupFromDrive((percentage, message) => {
         setSyncProgress({ percentage, message });
-      });
+      }, interactive);
       
       if (backup && backup.trades) {
         await dbInstance.clearAllData();
@@ -135,18 +144,19 @@ const App: React.FC = () => {
         await dbInstance.saveSettings(backup.settings);
         setTrades(backup.trades);
         setSettings(backup.settings);
-        alert("資料還原成功！");
+        if (interactive) alert("資料還原成功！");
       } else {
-        alert("雲端查無備份檔案。");
+        if (interactive) alert("雲端查無備份檔案。");
       }
       
       setShowRecovery(false);
       setIsInitialized(true);
     } catch (e) {
       console.error("Restore failed:", e);
-      alert("還原失敗，請檢查 Google 授權或網路連線。");
+      if (interactive) alert("還原失敗，請檢查 Google 授權或網路連線。");
     } finally {
       setIsRecovering(false);
+      setSyncProgress({ percentage: 0, message: '' });
     }
   };
 
@@ -206,10 +216,9 @@ const App: React.FC = () => {
         let idbTrades = await dbInstance.getAllTrades();
         let idbSettings = await dbInstance.getSettings();
 
-        // 檢查災難恢復場景
-        if (idbTrades.length === 0 && userProfile.status === 'ACTIVE') {
-          // 模擬從雲端獲取備份元數據
-          setCloudBackupInfo({ date: new Date().toISOString(), count: 0 }); // 標記為需要檢查雲端
+        // 只有在「本地完全沒資料」的情況下才自動跳還原提示
+        if (idbTrades.length === 0 && !isInitialized) {
+          setCloudBackupInfo({ date: new Date().toISOString(), count: 0 });
           setShowRecovery(true);
           return;
         }
@@ -255,7 +264,7 @@ const App: React.FC = () => {
       await dbInstance.clearAllData();
       setTrades([]);
       // 同步空數據到雲端
-      await syncToCloud([], settings);
+      await syncToCloud([], settings, true);
     } catch (e) {
       console.error("Failed to clear all data:", e);
       alert("清除資料失敗，請重試。");
@@ -285,7 +294,7 @@ const App: React.FC = () => {
   if (userProfile && userProfile.status !== 'ACTIVE' && !isAdmin) {
     return (
       <div className="fixed inset-0 z-[2000] bg-[#f8fafc] flex items-center justify-center p-6 text-center">
-        <div className="w-full max-w-md bg-white rounded-[2.5rem] border border-slate-200 shadow-2xl p-8">
+        <div className="w-full max-md bg-white rounded-[2.5rem] border border-slate-200 shadow-2xl p-8">
           <ShieldAlert size={48} className="text-rose-500 mx-auto mb-4" />
           <h2 className="text-xl font-black mb-2">{userProfile.status === 'PENDING' ? '審核中' : '帳號停用'}</h2>
           <p className="text-xs text-slate-500 mb-6">請聯繫管理員批准您的帳號後再行使用。</p>
@@ -308,9 +317,8 @@ const App: React.FC = () => {
             </div>
           </div>
           <div className="flex items-center gap-1 sm:gap-2">
-            {/* Sync Status Icon */}
             <div 
-              onClick={() => syncToCloud(trades, settings)}
+              onClick={() => syncToCloud(trades, settings, true)}
               className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl transition-all cursor-pointer ${syncStatus === 'SYNCING' ? 'bg-blue-50 text-blue-500' : syncStatus === 'SUCCESS' ? 'bg-emerald-50 text-emerald-500' : 'bg-slate-50 text-slate-400 hover:bg-slate-100'}`}
             >
               {syncStatus === 'SYNCING' ? <RefreshCw size={14} className="animate-spin" /> : syncStatus === 'SUCCESS' ? <CheckCircle2 size={14} /> : <Cloud size={14} />}
@@ -359,8 +367,10 @@ const App: React.FC = () => {
               userProfile={userProfile}
               syncStatus={syncStatus}
               syncProgress={syncProgress}
-              onManualSync={() => syncToCloud(trades, settings)}
+              onManualSync={() => syncToCloud(trades, settings, true)}
+              onRestoreBackup={() => handleRestoreFromCloud(true)}
               onDeleteAllData={handleDeleteAllData}
+              isRecovering={isRecovering}
             />}
       </main>
 
@@ -402,7 +412,7 @@ const App: React.FC = () => {
           backupInfo={cloudBackupInfo} 
           isLoading={isRecovering} 
           syncProgress={syncProgress}
-          onRestore={handleRestoreFromCloud} 
+          onRestore={() => handleRestoreFromCloud(true)} 
           onCancel={() => { setShowRecovery(false); setIsInitialized(true); }} 
         />
       )}

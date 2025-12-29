@@ -1,7 +1,7 @@
 
 import React, { useState } from 'react';
 import { UserSettings, UserProfile, SyncStatus, SyncProgress } from '../types';
-import { Plus, X, Box, Target, ChevronDown, Eye, EyeOff, Clock, Calendar as CalendarIcon, Tag as TagIcon, MapPin, PenTool, Settings as SettingsIcon, AlertCircle, Trash2, ShieldCheck, User, Calendar, Cloud, RefreshCw, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Plus, X, Box, Target, ChevronDown, Eye, EyeOff, Clock, Calendar as CalendarIcon, Tag as TagIcon, MapPin, PenTool, Settings as SettingsIcon, AlertCircle, Trash2, ShieldCheck, User, Calendar, Cloud, RefreshCw, CheckCircle2, AlertTriangle, CloudDownload } from 'lucide-react';
 
 interface SettingsViewProps {
   settings: UserSettings;
@@ -12,7 +12,9 @@ interface SettingsViewProps {
   syncStatus: SyncStatus;
   syncProgress: SyncProgress;
   onManualSync: () => void;
+  onRestoreBackup: () => void;
   onDeleteAllData: () => void;
+  isRecovering?: boolean;
 }
 
 type DeleteConfirmState = {
@@ -30,7 +32,9 @@ const SettingsView: React.FC<SettingsViewProps> = ({
   syncStatus, 
   syncProgress,
   onManualSync, 
-  onDeleteAllData 
+  onRestoreBackup,
+  onDeleteAllData,
+  isRecovering = false
 }) => {
   const [isMainGroupExpanded, setIsMainGroupExpanded] = useState(true);
   const [isAccountInfoExpanded, setIsAccountInfoExpanded] = useState(false);
@@ -98,7 +102,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
     return d.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
   };
 
-  const isSyncing = syncStatus === 'SYNCING';
+  const isSyncing = syncStatus === 'SYNCING' || isRecovering;
 
   return (
     <div className="space-y-4 pb-24">
@@ -107,12 +111,12 @@ const SettingsView: React.FC<SettingsViewProps> = ({
         <button onClick={() => setIsCloudExpanded(!isCloudExpanded)} className="w-full flex items-center justify-between p-5 hover:bg-slate-50/50 transition-colors">
           <div className="flex items-center gap-4">
             <div className={`p-2.5 rounded-2xl shadow-lg transition-all ${isSyncing ? 'bg-blue-600 text-white animate-pulse' : syncStatus === 'SUCCESS' ? 'bg-emerald-500 text-white' : 'bg-slate-900 text-white'}`}>
-              {isSyncing ? <RefreshCw size={20} className="animate-spin" /> : <Cloud size={20} />}
+              {isRecovering ? <CloudDownload size={20} /> : isSyncing ? <RefreshCw size={20} className="animate-spin" /> : <Cloud size={20} />}
             </div>
             <div className="text-left">
               <h2 className="text-base font-black text-slate-900 tracking-tight">雲端備份與同步</h2>
               <p className="text-[9px] font-black text-blue-900/70 uppercase tracking-widest">
-                {isSyncing ? '正在傳輸數據...' : syncStatus === 'SUCCESS' ? '備份已更新' : 'Google Drive 個人庫備份'}
+                {isRecovering ? '正在拉取雲端備份...' : isSyncing ? '正在傳輸數據...' : syncStatus === 'SUCCESS' ? '備份已更新' : 'Google Drive 個人庫備份'}
               </p>
             </div>
           </div>
@@ -136,9 +140,6 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                     style={{ width: `${syncProgress.percentage}%` }}
                   ></div>
                 </div>
-                <p className="text-[8px] text-blue-400 font-bold mt-2 uppercase italic">
-                  * 若長時間卡在 20%，請檢查瀏覽器是否攔截了 Google 登入彈窗。
-                </p>
               </div>
             )}
 
@@ -156,14 +157,28 @@ const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
 
-            <button 
-              onClick={onManualSync}
-              disabled={isSyncing}
-              className="w-full py-4 bg-slate-900 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-50"
-            >
-              {isSyncing ? <RefreshCw size={16} className="animate-spin" /> : <RefreshCw size={16} />}
-              {isSyncing ? '同步進行中' : '手動觸發雲端同步'}
-            </button>
+            <div className="grid grid-cols-2 gap-3">
+              <button 
+                onClick={onManualSync}
+                disabled={isSyncing}
+                className="py-4 bg-slate-900 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-50"
+              >
+                {isSyncing && !isRecovering ? <RefreshCw size={14} className="animate-spin" /> : <RefreshCw size={14} />}
+                手動同步備份
+              </button>
+              <button 
+                onClick={onRestoreBackup}
+                disabled={isSyncing}
+                className="py-4 bg-blue-600 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-50"
+              >
+                {isRecovering ? <RefreshCw size={14} className="animate-spin" /> : <CloudDownload size={14} />}
+                還原雲端數據
+              </button>
+            </div>
+            
+            <p className="text-[8px] text-slate-400 font-bold uppercase tracking-tighter leading-relaxed">
+              * 自動同步僅在有權限時背景執行。若同步失敗，請點擊「手動同步」重新登入授權。
+            </p>
 
             {/* 危險區域 */}
             <div className="pt-6 border-t border-slate-100">
