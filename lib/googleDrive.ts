@@ -38,14 +38,22 @@ export const initGoogleDriveApi = (): Promise<void> => {
   });
 };
 
-const getAccessToken = (): Promise<string> => {
+const getAccessToken = (onProgress?: (msg: string) => void): Promise<string> => {
   return new Promise((resolve, reject) => {
+    onProgress?.("等待 Google 授權中...");
+    
     tokenClient.callback = (resp: any) => {
-      if (resp.error !== undefined) reject(resp);
+      if (resp.error !== undefined) {
+        console.error("GIS Error:", resp.error);
+        reject(resp);
+        return;
+      }
       resolve(resp.access_token);
     };
 
-    if ((window as any).gapi.client.getToken() === null) {
+    const gToken = (window as any).gapi.client.getToken();
+    if (gToken === null) {
+      // 若無 Token，開啟彈窗。提示：手機瀏覽器若攔截彈窗，此處會卡死
       tokenClient.requestAccessToken({ prompt: 'consent' });
     } else {
       tokenClient.requestAccessToken({ prompt: '' });
@@ -53,9 +61,15 @@ const getAccessToken = (): Promise<string> => {
   });
 };
 
-export const syncTradesToDrive = async (trades: Trade[], settings: UserSettings): Promise<string> => {
-  await getAccessToken();
+export const syncTradesToDrive = async (
+  trades: Trade[], 
+  settings: UserSettings,
+  onProgress: (percentage: number, message: string) => void
+): Promise<string> => {
+  onProgress(10, "啟動 Google 同步服務...");
+  await getAccessToken((msg) => onProgress(20, msg));
   
+  onProgress(40, "正在讀取雲端金庫狀態...");
   const fileName = 'traderlife_backup.json';
   const fileContent = JSON.stringify({ trades, settings, updatedAt: new Date().toISOString() });
   
@@ -69,6 +83,7 @@ export const syncTradesToDrive = async (trades: Trade[], settings: UserSettings)
   const files = response.result.files;
   const fileId = files && files.length > 0 ? files[0].id : null;
 
+  onProgress(60, "封裝加密資料中...");
   const boundary = '-------314159265358979323846';
   const delimiter = "\r\n--" + boundary + "\r\n";
   const close_delim = "\r\n--" + boundary + "--";
@@ -88,6 +103,7 @@ export const syncTradesToDrive = async (trades: Trade[], settings: UserSettings)
     fileContent +
     close_delim;
 
+  onProgress(80, "正在上傳至 Google Drive...");
   if (fileId) {
     // Update existing
     await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=multipart`, {
@@ -110,12 +126,17 @@ export const syncTradesToDrive = async (trades: Trade[], settings: UserSettings)
     });
   }
   
+  onProgress(100, "同步完成！");
   return new Date().toISOString();
 };
 
-export const fetchBackupFromDrive = async (): Promise<{ trades: Trade[], settings: UserSettings } | null> => {
-  await getAccessToken();
+export const fetchBackupFromDrive = async (
+  onProgress: (percentage: number, message: string) => void
+): Promise<{ trades: Trade[], settings: UserSettings } | null> => {
+  onProgress(20, "連線至 Google Drive...");
+  await getAccessToken((msg) => onProgress(30, msg));
   
+  onProgress(50, "正在檢索備份檔案...");
   const response = await (window as any).gapi.client.drive.files.list({
     q: "name = 'traderlife_backup.json' and parents in 'appDataFolder'",
     spaces: 'appDataFolder',
@@ -123,13 +144,18 @@ export const fetchBackupFromDrive = async (): Promise<{ trades: Trade[], setting
   });
   
   const files = response.result.files;
-  if (!files || files.length === 0) return null;
+  if (!files || files.length === 0) {
+    onProgress(100, "查無備份檔案");
+    return null;
+  }
   
+  onProgress(80, "正在下載雲端數據...");
   const fileId = files[0].id;
   const fileResponse = await (window as any).gapi.client.drive.files.get({
     fileId: fileId,
     alt: 'media',
   });
   
+  onProgress(100, "數據還原完成！");
   return fileResponse.result;
 };

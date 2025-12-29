@@ -1,15 +1,17 @@
 
 import React from 'react';
 import { CloudDownload, RefreshCw, Database, AlertCircle, CheckCircle2, X } from 'lucide-react';
+import { SyncProgress } from '../types';
 
 interface RecoveryModalProps {
   onRestore: () => void;
   onCancel: () => void;
   isLoading: boolean;
   backupInfo: { date: string; count: number } | null;
+  syncProgress?: SyncProgress;
 }
 
-const RecoveryModal: React.FC<RecoveryModalProps> = ({ onRestore, onCancel, isLoading, backupInfo }) => {
+const RecoveryModal: React.FC<RecoveryModalProps> = ({ onRestore, onCancel, isLoading, backupInfo, syncProgress }) => {
   return (
     <div className="fixed inset-0 z-[3000] bg-slate-950/40 backdrop-blur-xl flex items-center justify-center p-6 animate-in fade-in duration-500">
       <div className="w-full max-w-sm bg-white rounded-[2.5rem] p-8 text-center shadow-2xl border border-slate-100 animate-in zoom-in duration-300">
@@ -48,11 +50,18 @@ const RecoveryModal: React.FC<RecoveryModalProps> = ({ onRestore, onCancel, isLo
         )}
         
         {isLoading && (
-          <div className="py-4">
-            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-              <div className="h-full bg-blue-500 animate-pulse w-full"></div>
+          <div className="py-4 space-y-3">
+            <div className="flex items-center justify-between text-[10px] font-black text-blue-600 uppercase">
+              <span>{syncProgress?.message || '還原中...'}</span>
+              <span className="mono">{syncProgress?.percentage || 0}%</span>
             </div>
-            <span className="text-[9px] font-black text-blue-400 uppercase tracking-widest mt-2 block">正在重建本地數據庫...</span>
+            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+              <div 
+                className="h-full bg-blue-500 transition-all duration-300 ease-out" 
+                style={{ width: `${syncProgress?.percentage || 0}%` }}
+              ></div>
+            </div>
+            <span className="text-[8px] font-bold text-slate-400 uppercase tracking-widest block">正在重建本地數據庫，請勿關閉頁面...</span>
           </div>
         )}
       </div>

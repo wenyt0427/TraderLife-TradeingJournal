@@ -1,6 +1,6 @@
 
 import React, { useState } from 'react';
-import { UserSettings, UserProfile, SyncStatus } from '../types';
+import { UserSettings, UserProfile, SyncStatus, SyncProgress } from '../types';
 import { Plus, X, Box, Target, ChevronDown, Eye, EyeOff, Clock, Calendar as CalendarIcon, Tag as TagIcon, MapPin, PenTool, Settings as SettingsIcon, AlertCircle, Trash2, ShieldCheck, User, Calendar, Cloud, RefreshCw, CheckCircle2, AlertTriangle } from 'lucide-react';
 
 interface SettingsViewProps {
@@ -10,6 +10,7 @@ interface SettingsViewProps {
   onEnterAdmin?: () => void;
   userProfile?: UserProfile | null;
   syncStatus: SyncStatus;
+  syncProgress: SyncProgress;
   onManualSync: () => void;
   onDeleteAllData: () => void;
 }
@@ -20,7 +21,17 @@ type DeleteConfirmState = {
   label: string;
 } | null;
 
-const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSettings, isAdmin, onEnterAdmin, userProfile, syncStatus, onManualSync, onDeleteAllData }) => {
+const SettingsView: React.FC<SettingsViewProps> = ({ 
+  settings, 
+  onUpdateSettings, 
+  isAdmin, 
+  onEnterAdmin, 
+  userProfile, 
+  syncStatus, 
+  syncProgress,
+  onManualSync, 
+  onDeleteAllData 
+}) => {
   const [isMainGroupExpanded, setIsMainGroupExpanded] = useState(true);
   const [isAccountInfoExpanded, setIsAccountInfoExpanded] = useState(false);
   const [isCloudExpanded, setIsCloudExpanded] = useState(false);
@@ -87,19 +98,21 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSettings,
     return d.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
   };
 
+  const isSyncing = syncStatus === 'SYNCING';
+
   return (
     <div className="space-y-4 pb-24">
       {/* 雲端備份區塊 */}
       <div className="glass-card rounded-[1.5rem] shadow-sm border border-slate-100 overflow-hidden">
         <button onClick={() => setIsCloudExpanded(!isCloudExpanded)} className="w-full flex items-center justify-between p-5 hover:bg-slate-50/50 transition-colors">
           <div className="flex items-center gap-4">
-            <div className={`p-2.5 rounded-2xl shadow-lg transition-all ${syncStatus === 'SYNCING' ? 'bg-blue-600 text-white animate-pulse' : syncStatus === 'SUCCESS' ? 'bg-emerald-500 text-white' : 'bg-slate-900 text-white'}`}>
-              {syncStatus === 'SYNCING' ? <RefreshCw size={20} className="animate-spin" /> : <Cloud size={20} />}
+            <div className={`p-2.5 rounded-2xl shadow-lg transition-all ${isSyncing ? 'bg-blue-600 text-white animate-pulse' : syncStatus === 'SUCCESS' ? 'bg-emerald-500 text-white' : 'bg-slate-900 text-white'}`}>
+              {isSyncing ? <RefreshCw size={20} className="animate-spin" /> : <Cloud size={20} />}
             </div>
             <div className="text-left">
               <h2 className="text-base font-black text-slate-900 tracking-tight">雲端備份與同步</h2>
               <p className="text-[9px] font-black text-blue-900/70 uppercase tracking-widest">
-                {syncStatus === 'SYNCING' ? '正在備份到 Google Drive...' : syncStatus === 'SUCCESS' ? '所有資料已受雲端保護' : '自動備份與災難恢復'}
+                {isSyncing ? '正在傳輸數據...' : syncStatus === 'SUCCESS' ? '備份已更新' : 'Google Drive 個人庫備份'}
               </p>
             </div>
           </div>
@@ -108,30 +121,48 @@ const SettingsView: React.FC<SettingsViewProps> = ({ settings, onUpdateSettings,
 
         <div className={`transition-all duration-300 ${isCloudExpanded ? 'max-h-[1000px] opacity-100 p-5 pt-0' : 'max-h-0 opacity-0'}`}>
           <div className="h-px bg-slate-50 mb-5 w-full"></div>
+          
           <div className="space-y-4">
+            {/* 進度顯示區域 */}
+            {isSyncing && (
+              <div className="p-4 bg-blue-50/50 border border-blue-100 rounded-2xl animate-in fade-in duration-300">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[10px] font-black text-blue-600 uppercase tracking-widest">{syncProgress.message || '連線中...'}</span>
+                  <span className="text-[10px] font-black text-blue-600 mono">{syncProgress.percentage}%</span>
+                </div>
+                <div className="w-full h-1.5 bg-blue-100 rounded-full overflow-hidden">
+                  <div 
+                    className="h-full bg-blue-600 transition-all duration-500 ease-out" 
+                    style={{ width: `${syncProgress.percentage}%` }}
+                  ></div>
+                </div>
+                <p className="text-[8px] text-blue-400 font-bold mt-2 uppercase italic">
+                  * 若長時間卡在 20%，請檢查瀏覽器是否攔截了 Google 登入彈窗。
+                </p>
+              </div>
+            )}
+
             <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest">最後同步時間</span>
                 <span className="text-[10px] font-black text-slate-900 mono">{settings.lastSyncedAt ? new Date(settings.lastSyncedAt).toLocaleString() : '從未同步'}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest">備份金庫狀態</span>
+                <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest">備份位置</span>
                 <div className="flex items-center gap-1">
-                  <CheckCircle2 size={12} className="text-emerald-500" />
-                  <span className="text-[10px] font-black text-emerald-600 uppercase">ACTIVE</span>
+                  <ShieldCheck size={12} className="text-emerald-500" />
+                  <span className="text-[10px] font-black text-emerald-600 uppercase">Google AppData (Private)</span>
                 </div>
               </div>
-              <p className="text-[8px] text-slate-400 font-bold leading-relaxed">
-                您的數據透過 Firebase Cloud Functions 加密傳輸，並安全地儲存在專屬的 Google Drive 服務帳號空間中。
-              </p>
             </div>
+
             <button 
               onClick={onManualSync}
-              disabled={syncStatus === 'SYNCING'}
+              disabled={isSyncing}
               className="w-full py-4 bg-slate-900 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-50"
             >
-              {syncStatus === 'SYNCING' ? <RefreshCw size={16} className="animate-spin" /> : <RefreshCw size={16} />}
-              立即同步到雲端
+              {isSyncing ? <RefreshCw size={16} className="animate-spin" /> : <RefreshCw size={16} />}
+              {isSyncing ? '同步進行中' : '手動觸發雲端同步'}
             </button>
 
             {/* 危險區域 */}

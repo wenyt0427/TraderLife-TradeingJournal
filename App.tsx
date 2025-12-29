@@ -17,7 +17,7 @@ import TraderLifeLogo from './components/Logo';
 import SplashScreen from './components/SplashScreen';
 import AuthView from './components/AuthView';
 import RecoveryModal from './components/RecoveryModal';
-import { Trade, ViewType, UserSettings, AppMode, UserProfile, SyncStatus } from './types';
+import { Trade, ViewType, UserSettings, AppMode, UserProfile, SyncStatus, SyncProgress } from './types';
 import { TraderLifeDB } from './db';
 import { initGoogleDriveApi, syncTradesToDrive, fetchBackupFromDrive } from './lib/googleDrive';
 
@@ -43,6 +43,7 @@ const App: React.FC = () => {
 
   // Sync state
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('IDLE');
+  const [syncProgress, setSyncProgress] = useState<SyncProgress>({ percentage: 0, message: '' });
   const [showRecovery, setShowRecovery] = useState(false);
   const [isRecovering, setIsRecovering] = useState(false);
   const [cloudBackupInfo, setCloudBackupInfo] = useState<{ date: string; count: number } | null>(null);
@@ -79,10 +80,13 @@ const App: React.FC = () => {
   const syncToCloud = async (currentTrades: Trade[], currentSettings: UserSettings) => {
     if (!currentUser) return;
     setSyncStatus('SYNCING');
+    setSyncProgress({ percentage: 0, message: '準備同步...' });
     
     try {
       console.log("Syncing to personal Google Drive AppData folder...");
-      const lastSyncedAt = await syncTradesToDrive(currentTrades, currentSettings);
+      const lastSyncedAt = await syncTradesToDrive(currentTrades, currentSettings, (percentage, message) => {
+        setSyncProgress({ percentage, message });
+      });
       
       const newSettings = { ...currentSettings, lastSyncedAt };
       setSettings(newSettings);
@@ -93,7 +97,8 @@ const App: React.FC = () => {
     } catch (e) {
       console.error("Personal Cloud Sync Failed:", e);
       setSyncStatus('ERROR');
-      setTimeout(() => setSyncStatus('IDLE'), 3000);
+      setSyncProgress({ percentage: 0, message: '同步失敗，請檢查彈窗攔截設定' });
+      setTimeout(() => setSyncStatus('IDLE'), 5000);
     }
   };
 
@@ -116,10 +121,13 @@ const App: React.FC = () => {
   const handleRestoreFromCloud = async () => {
     if (!currentUser || !dbInstance) return;
     setIsRecovering(true);
+    setSyncProgress({ percentage: 0, message: '準備還原...' });
     
     try {
       console.log("Restoring from personal Google Drive Vault...");
-      const backup = await fetchBackupFromDrive();
+      const backup = await fetchBackupFromDrive((percentage, message) => {
+        setSyncProgress({ percentage, message });
+      });
       
       if (backup && backup.trades) {
         await dbInstance.clearAllData();
@@ -350,6 +358,7 @@ const App: React.FC = () => {
               onEnterAdmin={() => setActiveView('ADMIN_PANEL')} 
               userProfile={userProfile}
               syncStatus={syncStatus}
+              syncProgress={syncProgress}
               onManualSync={() => syncToCloud(trades, settings)}
               onDeleteAllData={handleDeleteAllData}
             />}
@@ -392,6 +401,7 @@ const App: React.FC = () => {
         <RecoveryModal 
           backupInfo={cloudBackupInfo} 
           isLoading={isRecovering} 
+          syncProgress={syncProgress}
           onRestore={handleRestoreFromCloud} 
           onCancel={() => { setShowRecovery(false); setIsInitialized(true); }} 
         />

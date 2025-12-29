@@ -88,4 +88,9 @@ export interface UserSettings {
 
 export type SyncStatus = 'IDLE' | 'SYNCING' | 'SUCCESS' | 'ERROR';
 
+export interface SyncProgress {
+  percentage: number;
+  message: string;
+}
+
 export type ViewType = 'CALENDAR' | 'CATEGORIES' | 'ANALYTICS' | 'SETTINGS' | 'ADMIN_PANEL';
