@@ -216,13 +216,7 @@ const App: React.FC = () => {
         let idbTrades = await dbInstance.getAllTrades();
         let idbSettings = await dbInstance.getSettings();
 
-        // 只有在「本地完全沒資料」的情況下才自動跳還原提示
-        if (idbTrades.length === 0 && !isInitialized) {
-          setCloudBackupInfo({ date: new Date().toISOString(), count: 0 });
-          setShowRecovery(true);
-          return;
-        }
-
+        // 取消自動還原提示，僅載入本地資料
         if (idbSettings) setSettings(idbSettings);
         if (idbTrades.length > 0) setTrades(idbTrades);
 
