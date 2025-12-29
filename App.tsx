@@ -57,7 +57,11 @@ const App: React.FC = () => {
   const [isRecovering, setIsRecovering] = useState(false);
   const [cloudBackupInfo, setCloudBackupInfo] = useState<{ date: string; count: number; size?: string } | null>(null);
   const [pendingRestoreData, setPendingRestoreData] = useState<{ trades: Trade[], settings: UserSettings } | null>(null);
-  const syncTimerRef = useRef<number | null>(null);
+  
+  // New: Timer Sync State
+  const [countdown, setCountdown] = useState<number>(30);
+  const tradesRef = useRef<Trade[]>([]);
+  const settingsRef = useRef<UserSettings | null>(null);
 
   const [settings, setSettings] = useState<UserSettings>({
     frequentSymbols: ['BTCUSDT', 'XAUUSD', 'ETHUSDT', 'EURUSD'],
@@ -65,7 +69,8 @@ const App: React.FC = () => {
     frequentTags: ['Engulfing', 'Breakout', 'Fakeout', 'TrendFollowing', 'Gxt Model', 'CRT'],
     frequentSessions: ['亞盤', '歐盤', '美盤'],
     pnlDisplayMode: 'ABBREVIATED',
-    defaultTimePrecision: 'DATE_TIME'
+    defaultTimePrecision: 'DATE_TIME',
+    syncInterval: 30
   });
   
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -80,6 +85,16 @@ const App: React.FC = () => {
     if (currentUser.email === 'admin@traderlife.com') return true;
     return userProfile?.role === 'ADMIN' || userProfile?.role === 'SUPER_ADMIN';
   }, [currentUser, userProfile]);
+
+  // Keep refs up to date
+  useEffect(() => { tradesRef.current = trades; }, [trades]);
+  useEffect(() => { 
+    settingsRef.current = settings;
+    // Update countdown if it's higher than the new interval
+    if (countdown > settings.syncInterval) {
+      setCountdown(settings.syncInterval);
+    }
+  }, [settings]);
 
   // 初始化 Google API 並檢查授權狀態
   useEffect(() => {
@@ -139,20 +154,27 @@ const App: React.FC = () => {
     }
   };
 
-  // Debounced Sync Trigger (Background mode)
+  // Fixed Timer-Based Sync (Interval Ticker)
   useEffect(() => {
     if (!isInitialized || !currentUser) return;
-    
-    if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
-    
-    syncTimerRef.current = window.setTimeout(() => {
-      syncToCloud(trades, settings, false);
-    }, 15000);
 
-    return () => {
-      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
-    };
-  }, [trades, settings, isInitialized, currentUser]);
+    const ticker = setInterval(() => {
+      setCountdown(prev => {
+        if (prev <= 1) {
+          syncToCloud(tradesRef.current, settingsRef.current!, false);
+          return settingsRef.current?.syncInterval || 30;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(ticker);
+  }, [isInitialized, currentUser]);
+
+  const handleManualSync = async () => {
+    await syncToCloud(trades, settings, true);
+    setCountdown(settings.syncInterval);
+  };
 
   // Disaster Recovery / Manual Restore Logic - Step 1: Detect Info
   const handleRestoreFromCloud = async (interactive: boolean = true) => {
@@ -174,7 +196,7 @@ const App: React.FC = () => {
         });
         setShowRecovery(true);
       } else {
-        if (interactive) alert("雲端查圍備份檔案。");
+        if (interactive) alert("雲端查無備份檔案。");
         setIsInitialized(true);
       }
     } catch (e) {
@@ -269,7 +291,7 @@ const App: React.FC = () => {
         let idbTrades = await dbInstance.getAllTrades();
         let idbSettings = await dbInstance.getSettings();
 
-        if (idbSettings) setSettings(idbSettings);
+        if (idbSettings) setSettings(prev => ({ ...prev, ...idbSettings }));
         if (idbTrades.length > 0) {
           setTrades(idbTrades);
           setIsInitialized(true);
@@ -312,7 +334,7 @@ const App: React.FC = () => {
     try {
       await dbInstance.clearAllData();
       setTrades([]);
-      await syncToCloud([], settings, true);
+      await handleManualSync();
     } catch (e) {
       console.error("Failed to clear all data:", e);
       alert("清除資料失敗，請重試。");
@@ -366,12 +388,15 @@ const App: React.FC = () => {
           </div>
           <div className="flex items-center gap-1 sm:gap-2">
             <div 
-              onClick={() => syncToCloud(trades, settings, false)}
+              onClick={handleManualSync}
               className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl transition-all cursor-pointer ${syncStatus === 'SYNCING' ? 'bg-blue-50 text-blue-500' : syncStatus === 'SUCCESS' ? 'bg-emerald-50 text-emerald-500' : syncStatus === 'UNAUTHORIZED' ? 'bg-rose-50 text-rose-500' : 'bg-slate-50 text-slate-400 hover:bg-slate-100'}`}
             >
               {syncStatus === 'SYNCING' ? <RefreshCw size={14} className="animate-spin" /> : syncStatus === 'SUCCESS' ? <CheckCircle2 size={14} /> : syncStatus === 'UNAUTHORIZED' ? <CloudAlert size={14} /> : <Cloud size={14} />}
               <div className="flex flex-col items-start leading-none">
-                <span className="hidden md:inline text-[7px] font-black uppercase tracking-widest">Personal Drive Safe</span>
+                <div className="flex items-center gap-1">
+                  <span className="hidden md:inline text-[7px] font-black uppercase tracking-widest">Personal Drive Safe</span>
+                  {syncStatus === 'IDLE' && <span className="text-[7px] font-black text-blue-500 mono bg-blue-50 px-1 rounded-sm">{countdown}s</span>}
+                </div>
                 {settings.cloudUsedSize && <span className="hidden md:inline text-[6px] font-bold text-slate-400 mono">{formatSize(settings.cloudUsedSize)}</span>}
               </div>
             </div>
@@ -419,7 +444,7 @@ const App: React.FC = () => {
               syncStatus={syncStatus}
               syncProgress={syncProgress}
               onAuthorize={handleAuthorize}
-              onManualSync={() => syncToCloud(trades, settings, false)}
+              onManualSync={handleManualSync}
               onRestoreBackup={() => handleRestoreFromCloud(false)}
               onDeleteAllData={handleDeleteAllData}
               isRecovering={isRecovering}
