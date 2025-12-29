@@ -31,6 +31,7 @@ export interface Trade {
   notes: string;
   tags: string[];
   status?: TradeStatus;
+  updatedAt?: string; // Added for sync conflict resolution
 }
 
 export interface UserProfile {
@@ -42,6 +43,7 @@ export interface UserProfile {
   createdAt: string;
   lastLogin: string;
   isApproved: boolean;
+  lastSyncedAt?: string; // Added for sync status
 }
 
 export interface DiscountCode {
@@ -81,6 +83,9 @@ export interface UserSettings {
   frequentSessions: string[];
   pnlDisplayMode: PnlDisplayMode;
   defaultTimePrecision: TimePrecisionMode;
+  lastSyncedAt?: string;
 }
+
+export type SyncStatus = 'IDLE' | 'SYNCING' | 'SUCCESS' | 'ERROR';
 
 export type ViewType = 'CALENDAR' | 'CATEGORIES' | 'ANALYTICS' | 'SETTINGS' | 'ADMIN_PANEL';

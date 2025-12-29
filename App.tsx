@@ -1,9 +1,9 @@
 
-import React, { useState, useEffect, useMemo } from 'react';
-import { Plus, Calendar, BarChart3, History, Sparkles, Settings as SettingsIcon, Eye, EyeOff, LogOut, ShieldAlert, Shapes, ShieldCheck } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { Plus, Calendar, BarChart3, History, Sparkles, Settings as SettingsIcon, Eye, EyeOff, LogOut, ShieldAlert, Shapes, ShieldCheck, Cloud, RefreshCw, CheckCircle2 } from 'lucide-react';
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 import { doc, onSnapshot, collection, query, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
-import { auth, db } from './firebase';
+import { auth, db as firestoreDb } from './firebase';
 
 import TradeCalendar from './components/TradeCalendar';
 import AddTradeModal from './components/AddTradeModal';
@@ -16,7 +16,10 @@ import AdminPanelView from './components/AdminPanelView';
 import TraderLifeLogo from './components/Logo';
 import SplashScreen from './components/SplashScreen';
 import AuthView from './components/AuthView';
-import { Trade, ViewType, UserSettings, AppMode, UserProfile } from './types';
+import RecoveryModal from './components/RecoveryModal';
+import { Trade, ViewType, UserSettings, AppMode, UserProfile, SyncStatus } from './types';
+import { TraderLifeDB } from './db';
+import { initGoogleDriveApi, syncTradesToDrive, fetchBackupFromDrive } from './lib/googleDrive';
 
 const generateId = () => {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -31,12 +34,19 @@ const App: React.FC = () => {
   const [trades, setTrades] = useState<Trade[]>([]);
   const [isPrivacyActive, setIsPrivacyActive] = useState(false);
   const [showSplash, setShowSplash] = useState(true);
-  const [isInitialized, setIsInitialized] = useState(false); // 新增初始化狀態鎖
+  const [isInitialized, setIsInitialized] = useState(false);
   
   const [currentUser, setCurrentUser] = useState<any>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const [dbError, setDbError] = useState<string | null>(null);
+  const [dbInstance, setDbInstance] = useState<TraderLifeDB | null>(null);
+
+  // Sync state
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('IDLE');
+  const [showRecovery, setShowRecovery] = useState(false);
+  const [isRecovering, setIsRecovering] = useState(false);
+  const [cloudBackupInfo, setCloudBackupInfo] = useState<{ date: string; count: number } | null>(null);
+  const syncTimerRef = useRef<number | null>(null);
 
   const [settings, setSettings] = useState<UserSettings>({
     frequentSymbols: ['BTCUSDT', 'XAUUSD', 'ETHUSDT', 'EURUSD'],
@@ -52,7 +62,6 @@ const App: React.FC = () => {
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null);
   const [selectedTrade, setSelectedTrade] = useState<Trade | null>(null);
 
-  const themeColor = appMode === 'JOURNAL' ? 'blue' : 'indigo';
   const themeText = appMode === 'JOURNAL' ? 'text-blue-600' : 'text-indigo-600';
 
   const isAdmin = useMemo(() => {
@@ -61,13 +70,96 @@ const App: React.FC = () => {
     return userProfile?.role === 'ADMIN' || userProfile?.role === 'SUPER_ADMIN';
   }, [currentUser, userProfile]);
 
+  // 初始化 Google API
+  useEffect(() => {
+    initGoogleDriveApi().catch(err => console.error("GAPI Init Error:", err));
+  }, []);
+
+  // Sync to Cloud (Personal Google Drive AppData)
+  const syncToCloud = async (currentTrades: Trade[], currentSettings: UserSettings) => {
+    if (!currentUser) return;
+    setSyncStatus('SYNCING');
+    
+    try {
+      console.log("Syncing to personal Google Drive AppData folder...");
+      const lastSyncedAt = await syncTradesToDrive(currentTrades, currentSettings);
+      
+      const newSettings = { ...currentSettings, lastSyncedAt };
+      setSettings(newSettings);
+      if (dbInstance) await dbInstance.saveSettings(newSettings);
+      
+      setSyncStatus('SUCCESS');
+      setTimeout(() => setSyncStatus('IDLE'), 3000);
+    } catch (e) {
+      console.error("Personal Cloud Sync Failed:", e);
+      setSyncStatus('ERROR');
+      setTimeout(() => setSyncStatus('IDLE'), 3000);
+    }
+  };
+
+  // Debounced Sync Trigger
+  useEffect(() => {
+    if (!isInitialized || !currentUser) return;
+    
+    if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    
+    syncTimerRef.current = window.setTimeout(() => {
+      syncToCloud(trades, settings);
+    }, 10000); // 10s debounce
+
+    return () => {
+      if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+    };
+  }, [trades, settings, isInitialized, currentUser]);
+
+  // Disaster Recovery Logic
+  const handleRestoreFromCloud = async () => {
+    if (!currentUser || !dbInstance) return;
+    setIsRecovering(true);
+    
+    try {
+      console.log("Restoring from personal Google Drive Vault...");
+      const backup = await fetchBackupFromDrive();
+      
+      if (backup && backup.trades) {
+        await dbInstance.clearAllData();
+        await dbInstance.bulkAddTrades(backup.trades);
+        await dbInstance.saveSettings(backup.settings);
+        setTrades(backup.trades);
+        setSettings(backup.settings);
+        alert("資料還原成功！");
+      } else {
+        alert("雲端查無備份檔案。");
+      }
+      
+      setShowRecovery(false);
+      setIsInitialized(true);
+    } catch (e) {
+      console.error("Restore failed:", e);
+      alert("還原失敗，請檢查 Google 授權或網路連線。");
+    } finally {
+      setIsRecovering(false);
+    }
+  };
+
+  // 初始化持久化請求
+  useEffect(() => {
+    if (navigator.storage && navigator.storage.persist) {
+      navigator.storage.persist().then(persistent => {
+        if (persistent) console.log("Storage will not be cleared except by explicit user action");
+        else console.log("Storage may be cleared under storage pressure.");
+      });
+    }
+  }, []);
+
   useEffect(() => {
     let unsubProfile: (() => void) | undefined;
 
     const unsubscribeAuth = onAuthStateChanged(auth, async (user) => {
       setCurrentUser(user);
       if (user) {
-        const userDocRef = doc(db, "users", user.uid);
+        setDbInstance(new TraderLifeDB(user.uid));
+        const userDocRef = doc(firestoreDb, "users", user.uid);
         unsubProfile = onSnapshot(userDocRef, (snapshot) => {
           if (snapshot.exists()) {
             setUserProfile(snapshot.data() as UserProfile);
@@ -75,14 +167,12 @@ const App: React.FC = () => {
             setUserProfile({ uid: user.uid, email: user.email, status: 'PENDING', role: 'USER' } as any);
           }
           setAuthLoading(false);
-        }, (error) => {
-          if (error.code === 'permission-denied') setDbError("Firestore 權限不足");
-          setAuthLoading(false);
         });
       } else {
         setUserProfile(null);
         setAuthLoading(false);
         setIsInitialized(false);
+        setDbInstance(null);
         if (unsubProfile) unsubProfile();
       }
     });
@@ -93,93 +183,82 @@ const App: React.FC = () => {
     };
   }, []);
 
-  // 讀取邏輯
+  // 讀取與遷移邏輯
   useEffect(() => {
-    if (authLoading) return; // 認證中不處理
-    
-    if (!currentUser || !userProfile || (userProfile.status !== 'ACTIVE' && !isAdmin)) {
-      setTrades([]);
-      setIsInitialized(false);
-      return;
-    }
-
-    const storageKey = `trades_${userProfile.uid}_${appMode}`;
-    try {
-      const savedTrades = localStorage.getItem(storageKey);
-      if (savedTrades) {
-        const parsed = JSON.parse(savedTrades);
-        setTrades(parsed);
-      } else {
-        // 如果 LocalStorage 是空的，則生成範例
-        const now = new Date();
-        const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
-        const lastWeek = new Date(now); lastWeek.setDate(now.getDate() - 7);
-
-        const exampleTrades: Trade[] = [
-          {
-            id: 'example-1',
-            date: now.toISOString(),
-            symbol: 'BTCUSDT',
-            side: 'LONG',
-            status: 'OPEN',
-            strategy: 'Breakout',
-            session: '美盤',
-            pnl: 0,
-            rrRatio: 0,
-            images: [],
-            notes: '比特幣突破盤整區間，觀察是否能站穩支撐。',
-            tags: ['Breakout', 'TrendFollowing']
-          },
-          {
-            id: 'example-2',
-            date: yesterday.toISOString(),
-            symbol: 'XAUUSD',
-            side: 'SHORT',
-            status: 'CLOSED',
-            strategy: 'Engulfing',
-            session: '歐盤',
-            pnl: 1500,
-            rrRatio: 3.2,
-            images: [],
-            notes: '黃金在高位出現看跌吞沒訊號，成功抓到回調行情。',
-            tags: ['Engulfing', 'Gxt Model']
-          },
-          {
-            id: 'example-3',
-            date: lastWeek.toISOString(),
-            symbol: 'ETHUSDT',
-            side: 'SHORT',
-            status: 'CLOSED',
-            strategy: 'Fakeout',
-            session: '亞盤',
-            pnl: -400,
-            rrRatio: 1.0,
-            images: [],
-            notes: '以太幣假突破後入場，可惜止損距離設定太近，被掃掉後才下跌。',
-            tags: ['Fakeout', 'CRT']
-          }
-        ];
-        setTrades(exampleTrades);
+    const loadData = async () => {
+      if (authLoading || !dbInstance || !userProfile || (userProfile.status !== 'ACTIVE' && !isAdmin)) {
+        if (!authLoading) {
+          setTrades([]);
+          setIsInitialized(false);
+        }
+        return;
       }
-      setIsInitialized(true); // 標記為初始化完成
-    } catch (e) {
-      console.error("Failed to load trades:", e);
-      setIsInitialized(true);
-    }
-  }, [currentUser, userProfile, appMode, isAdmin, authLoading]);
 
-  // 儲存邏輯
-  useEffect(() => {
-    // 只有在初始化完成且有使用者時才允許儲存，防止初始化的空陣列覆蓋掉資料
-    if (!isInitialized || !currentUser || !userProfile || (userProfile.status !== 'ACTIVE' && !isAdmin)) return;
-    
-    const storageKey = `trades_${userProfile.uid}_${appMode}`;
+      try {
+        let idbTrades = await dbInstance.getAllTrades();
+        let idbSettings = await dbInstance.getSettings();
+
+        // 檢查災難恢復場景
+        if (idbTrades.length === 0 && userProfile.status === 'ACTIVE') {
+          // 模擬從雲端獲取備份元數據
+          setCloudBackupInfo({ date: new Date().toISOString(), count: 0 }); // 標記為需要檢查雲端
+          setShowRecovery(true);
+          return;
+        }
+
+        if (idbSettings) setSettings(idbSettings);
+        if (idbTrades.length > 0) setTrades(idbTrades);
+
+        setIsInitialized(true);
+      } catch (e) {
+        console.error("Failed to load trades:", e);
+        setIsInitialized(true);
+      }
+    };
+
+    loadData();
+  }, [dbInstance, userProfile, appMode, isAdmin, authLoading]);
+
+  const handleSaveTrade = async (t: Omit<Trade, 'id'>) => {
+    if (!dbInstance) return;
+    const newTrade = { ...t, id: generateId(), updatedAt: new Date().toISOString() };
+    await dbInstance.saveTrade(newTrade);
+    setTrades(prev => [newTrade, ...prev]);
+    setIsAddModalOpen(false);
+  };
+
+  const handleUpdateTrade = async (t: Trade) => {
+    if (!dbInstance) return;
+    const updated = { ...t, updatedAt: new Date().toISOString() };
+    await dbInstance.saveTrade(updated);
+    setTrades(prev => prev.map(old => old.id === t.id ? updated : old));
+    setSelectedTrade(updated);
+  };
+
+  const handleDeleteTrade = async (id: string) => {
+    if (!dbInstance) return;
+    await dbInstance.deleteTrade(id);
+    setTrades(prev => prev.filter(t => t.id !== id));
+  };
+
+  const handleDeleteAllData = async () => {
+    if (!dbInstance) return;
     try {
-      localStorage.setItem(storageKey, JSON.stringify(trades));
+      await dbInstance.clearAllData();
+      setTrades([]);
+      // 同步空數據到雲端
+      await syncToCloud([], settings);
     } catch (e) {
-      console.error("Failed to save trades:", e);
+      console.error("Failed to clear all data:", e);
+      alert("清除資料失敗，請重試。");
     }
-  }, [trades, appMode, currentUser, userProfile, isAdmin, isInitialized]);
+  };
+
+  const handleUpdateSettings = async (newSettings: UserSettings) => {
+    if (!dbInstance) return;
+    await dbInstance.saveSettings(newSettings);
+    setSettings(newSettings);
+  };
 
   const handleLogout = async () => {
     await signOut(auth);
@@ -220,10 +299,22 @@ const App: React.FC = () => {
               <button onClick={() => setAppMode('BACKTEST')} className={`px-2.5 py-1 rounded-full text-[8px] font-black ${appMode === 'BACKTEST' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-400'}`}>回測</button>
             </div>
           </div>
-          <div className="flex items-center gap-2 sm:gap-4">
-            <button onClick={() => setIsPrivacyActive(!isPrivacyActive)} className={`p-2 rounded-xl ${isPrivacyActive ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-400'}`}>
+          <div className="flex items-center gap-1 sm:gap-2">
+            {/* Sync Status Icon */}
+            <div 
+              onClick={() => syncToCloud(trades, settings)}
+              className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl transition-all cursor-pointer ${syncStatus === 'SYNCING' ? 'bg-blue-50 text-blue-500' : syncStatus === 'SUCCESS' ? 'bg-emerald-50 text-emerald-500' : 'bg-slate-50 text-slate-400 hover:bg-slate-100'}`}
+            >
+              {syncStatus === 'SYNCING' ? <RefreshCw size={14} className="animate-spin" /> : syncStatus === 'SUCCESS' ? <CheckCircle2 size={14} /> : <Cloud size={14} />}
+              <span className="hidden md:inline text-[7px] font-black uppercase tracking-widest">Personal Drive Safe</span>
+            </div>
+            
+            <button onClick={() => setIsPrivacyActive(!isPrivacyActive)} className={`p-2 rounded-xl transition-all ${isPrivacyActive ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-400'}`}>
               {isPrivacyActive ? <EyeOff size={14} /> : <Eye size={14} />}
             </button>
+            
+            <div className="w-px h-6 bg-slate-100 mx-1"></div>
+            
             <span className={`text-[10px] sm:text-xs font-black mono ${totalPnl >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
               {isPrivacyActive ? '••••' : (totalPnl >= 0 ? '+$' : '-$') + Math.abs(totalPnl).toLocaleString()}
             </span>
@@ -252,7 +343,16 @@ const App: React.FC = () => {
         ) : activeView === 'CATEGORIES' ? <CategoriesView trades={trades} onSelectTrade={setSelectedTrade} /> : 
             activeView === 'ANALYTICS' ? <AnalyticsView trades={trades} isPrivacyActive={isPrivacyActive} /> : 
             activeView === 'ADMIN_PANEL' ? <AdminPanelView onBack={() => setActiveView('SETTINGS')} currentUserRole={userProfile?.role} /> : 
-            <SettingsView settings={settings} onUpdateSettings={setSettings} isAdmin={isAdmin} onEnterAdmin={() => setActiveView('ADMIN_PANEL')} userProfile={userProfile} />}
+            <SettingsView 
+              settings={settings} 
+              onUpdateSettings={handleUpdateSettings} 
+              isAdmin={isAdmin} 
+              onEnterAdmin={() => setActiveView('ADMIN_PANEL')} 
+              userProfile={userProfile}
+              syncStatus={syncStatus}
+              onManualSync={() => syncToCloud(trades, settings)}
+              onDeleteAllData={handleDeleteAllData}
+            />}
       </main>
 
       <nav className="fixed bottom-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-3xl border-t border-slate-200">
@@ -275,19 +375,25 @@ const App: React.FC = () => {
         </div>
       </nav>
 
-      {isAddModalOpen && <AddTradeModal onClose={() => setIsAddModalOpen(false)} onSave={(t) => { setTrades(prev => [{...t, id: generateId()}, ...prev]); setIsAddModalOpen(false); }} settings={settings} onUpdateSettings={setSettings} />}
+      {isAddModalOpen && <AddTradeModal onClose={() => setIsAddModalOpen(false)} onSave={handleSaveTrade} settings={settings} onUpdateSettings={handleUpdateSettings} />}
       {selectedTrade && (
         <TradeDetailModal 
           trade={selectedTrade} 
           onClose={() => setSelectedTrade(null)} 
-          onDelete={(id) => setTrades(prev => prev.filter(t => t.id !== id))} 
-          onUpdate={(t) => {
-            setTrades(prev => prev.map(old => old.id === t.id ? t : old));
-            setSelectedTrade(t); // 重要：更新詳情視窗正在顯示的資料引用，確保圖片能立即顯示
-          }} 
+          onDelete={handleDeleteTrade} 
+          onUpdate={handleUpdateTrade} 
           settings={settings} 
           mode={appMode} 
           isPrivacyActive={isPrivacyActive} 
+        />
+      )}
+
+      {showRecovery && (
+        <RecoveryModal 
+          backupInfo={cloudBackupInfo} 
+          isLoading={isRecovering} 
+          onRestore={handleRestoreFromCloud} 
+          onCancel={() => { setShowRecovery(false); setIsInitialized(true); }} 
         />
       )}
     </div>

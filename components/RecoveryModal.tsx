@@ -1,0 +1,63 @@
+
+import React from 'react';
+import { CloudDownload, RefreshCw, Database, AlertCircle, CheckCircle2, X } from 'lucide-react';
+
+interface RecoveryModalProps {
+  onRestore: () => void;
+  onCancel: () => void;
+  isLoading: boolean;
+  backupInfo: { date: string; count: number } | null;
+}
+
+const RecoveryModal: React.FC<RecoveryModalProps> = ({ onRestore, onCancel, isLoading, backupInfo }) => {
+  return (
+    <div className="fixed inset-0 z-[3000] bg-slate-950/40 backdrop-blur-xl flex items-center justify-center p-6 animate-in fade-in duration-500">
+      <div className="w-full max-w-sm bg-white rounded-[2.5rem] p-8 text-center shadow-2xl border border-slate-100 animate-in zoom-in duration-300">
+        <div className={`w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-6 transition-all ${isLoading ? 'bg-blue-50 text-blue-500' : 'bg-emerald-50 text-emerald-500'}`}>
+          {isLoading ? <RefreshCw size={40} className="animate-spin" /> : <Database size={40} />}
+        </div>
+        
+        <h3 className="text-xl font-black text-slate-900 mb-2">檢測到本地資料遺失</h3>
+        <p className="text-[11px] font-bold text-slate-500 mb-8 uppercase tracking-widest leading-relaxed">
+          正在搜尋雲端鏡像...<br/>
+          {backupInfo ? (
+            <span className="text-emerald-600 block mt-2">
+              發現於 {new Date(backupInfo.date).toLocaleString()} 建立的備份<br/>
+              包含 {backupInfo.count} 筆交易紀錄
+            </span>
+          ) : (
+            <span className="text-blue-500 block mt-2">連線至 TraderLife 雲端備份金庫</span>
+          )}
+        </p>
+
+        {backupInfo && !isLoading && (
+          <div className="flex flex-col gap-3">
+            <button 
+              onClick={onRestore}
+              className="w-full py-4 bg-blue-600 text-white font-black text-xs uppercase tracking-[0.2em] rounded-2xl shadow-xl shadow-blue-200 hover:bg-blue-700 active:scale-[0.98] transition-all flex items-center justify-center gap-2"
+            >
+              <CloudDownload size={18} strokeWidth={3} /> 立即還原備份
+            </button>
+            <button 
+              onClick={onCancel}
+              className="w-full py-4 bg-slate-100 text-slate-500 font-black text-xs uppercase tracking-[0.2em] rounded-2xl hover:bg-slate-200 active:scale-[0.98] transition-all"
+            >
+              開始新的日誌 (不還原)
+            </button>
+          </div>
+        )}
+        
+        {isLoading && (
+          <div className="py-4">
+            <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+              <div className="h-full bg-blue-500 animate-pulse w-full"></div>
+            </div>
+            <span className="text-[9px] font-black text-blue-400 uppercase tracking-widest mt-2 block">正在重建本地數據庫...</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default RecoveryModal;

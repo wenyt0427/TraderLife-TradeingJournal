@@ -1,3 +1,4 @@
+
 /**
  * 圖片處理工具類
  * 專門用於交易截圖的預壓縮處理
@@ -45,7 +46,6 @@ export const compressImage = async (file: File): Promise<string> => {
         /**
          * 轉換為 WebP 格式 (0.85 品質)
          * WebP 在相同畫質下比 PNG/JPG 小 30-60%
-         * 如果瀏覽器不支援 WebP，會自動回退到 image/jpeg
          */
         const dataUrl = canvas.toDataURL('image/webp', 0.85);
         resolve(dataUrl);
