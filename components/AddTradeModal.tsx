@@ -1,3 +1,4 @@
+
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { X, Check, DollarSign, Activity, Trash2, ChevronDown, Clock, Calendar as CalendarIcon, Type, Plus, Tag as TagIcon, Sparkles, Image as ImageIcon, MapPin, AlignLeft, Hash, Target, Save, Maximize2, Edit2, Crop, LayoutList } from 'lucide-react';
 import { Trade, TradeSide, UserSettings, TradeImage, Viewport, TradeStatus } from '../types';
@@ -177,6 +178,21 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
   const symbolRef = useRef<HTMLDivElement>(null);
   const sessionRef = useRef<HTMLDivElement>(null);
   const rrRef = useRef<HTMLDivElement>(null);
+
+  // Sub-modal back button trap
+  useEffect(() => {
+    if (isViewportEditorOpen || isLightboxOpen) {
+      const handlePop = () => {
+        const now = Date.now();
+        (window as any).lastBackHandledAt = now;
+        (window as any).subModalHandled = true;
+        setIsViewportEditorOpen(false);
+        setIsLightboxOpen(false);
+      };
+      window.addEventListener('popstate', handlePop);
+      return () => window.removeEventListener('popstate', handlePop);
+    }
+  }, [isViewportEditorOpen, isLightboxOpen]);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {

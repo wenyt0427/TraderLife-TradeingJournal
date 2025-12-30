@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { X, Calendar, Target, Award, Info, Trash2, Clock, Zap, Edit2, Plus, Tag as TagIcon, Check, Image as ImageIcon, MapPin, AlignLeft, Share2, Maximize2, MessageSquare, Save, DollarSign, Crop, LayoutList, AlertCircle, ChevronRight } from 'lucide-react';
 import { Trade, UserSettings, AppMode, Viewport } from '../types';
@@ -141,6 +142,23 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
   const touchStartX = useRef<number | null>(null);
   const touchEndX = useRef<number | null>(null);
   const minSwipeDistance = 50;
+
+  // Sub-modal back button trap
+  useEffect(() => {
+    if (isViewportEditorOpen || isLightboxOpen || isShareModalOpen || isConfirmingDelete) {
+      const handlePop = () => {
+        const now = Date.now();
+        (window as any).lastBackHandledAt = now;
+        (window as any).subModalHandled = true;
+        setIsViewportEditorOpen(false);
+        setIsLightboxOpen(false);
+        setIsShareModalOpen(false);
+        setIsConfirmingDelete(false);
+      };
+      window.addEventListener('popstate', handlePop);
+      return () => window.removeEventListener('popstate', handlePop);
+    }
+  }, [isViewportEditorOpen, isLightboxOpen, isShareModalOpen, isConfirmingDelete]);
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') setIsLightboxOpen(false); };

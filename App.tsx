@@ -1,5 +1,6 @@
+
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Plus, Calendar, BarChart3, History, Sparkles, Settings as SettingsIcon, Eye, EyeOff, LogOut, ShieldAlert, Shapes, ShieldCheck, Cloud, RefreshCw, CheckCircle2, CloudAlert, AlertTriangle, Globe } from 'lucide-react';
+import { Plus, Calendar, BarChart3, History, Sparkles, Settings as SettingsIcon, Eye, EyeOff, LogOut, ShieldAlert, Shapes, ShieldCheck, Cloud, RefreshCw, CheckCircle2, CloudAlert, AlertTriangle, Globe, Timer } from 'lucide-react';
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 import { doc, onSnapshot, collection, query, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 import { auth, db as firestoreDb } from './firebase';
@@ -60,6 +61,10 @@ const App: React.FC = () => {
   const [cloudBackupInfo, setCloudBackupInfo] = useState<{ date: string; count: number; size?: string } | null>(null);
   const [pendingRestoreData, setPendingRestoreData] = useState<{ trades: Trade[], settings: UserSettings } | null>(null);
 
+  // Exit logic state
+  const [showExitToast, setShowExitToast] = useState(false);
+  const lastBackPressTime = useRef<number>(0);
+
   const [settings, setSettings] = useState<UserSettings>({
     frequentSymbols: ['XAUUSD', 'EURUSD', 'GBPUSD', 'NQ', 'ES', 'YM'],
     frequentRrRatios: [1, 2, 2.5, 3, 4],
@@ -85,6 +90,56 @@ const App: React.FC = () => {
     if (currentUser.email === 'admin@traderlife.com') return true;
     return userProfile?.role === 'ADMIN' || userProfile?.role === 'SUPER_ADMIN';
   }, [currentUser, userProfile]);
+
+  // Back button handling logic
+  useEffect(() => {
+    // We use history states to trap the back button
+    if (!window.history.state || !window.history.state.trapped) {
+      window.history.pushState({ trapped: true }, '');
+    }
+
+    const handlePopState = (e: PopStateEvent) => {
+      // Priority: check if child modals handled it first (using a global flag or custom mechanism)
+      const now = Date.now();
+      
+      // Prevent multiple listeners from firing if they coexist (safety throttle)
+      if ((window as any).lastBackHandledAt && now - (window as any).lastBackHandledAt < 50) return;
+
+      // Check if sub-modals (Share, Lightbox, etc.) were handled in components
+      if ((window as any).subModalHandled) {
+        (window as any).subModalHandled = false;
+        window.history.pushState({ trapped: true }, '');
+        return;
+      }
+
+      // Close open modals
+      if (selectedTrade || isAddModalOpen || showRecovery) {
+        (window as any).lastBackHandledAt = now;
+        setSelectedTrade(null);
+        setIsAddModalOpen(false);
+        setShowRecovery(false);
+        // Push state again to maintain the trap
+        window.history.pushState({ trapped: true }, '');
+        return;
+      }
+
+      // Home screen exit logic
+      if (now - lastBackPressTime.current < 2000) {
+        // Double press: let it exit (native behavior)
+        // No pushState here means the next back goes back to actual previous page
+      } else {
+        (window as any).lastBackHandledAt = now;
+        lastBackPressTime.current = now;
+        setShowExitToast(true);
+        setTimeout(() => setShowExitToast(false), 2000);
+        // Push state again to trap the next one
+        window.history.pushState({ trapped: true }, '');
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [selectedTrade, isAddModalOpen, showRecovery]);
 
   useEffect(() => {
     initGoogleDriveApi().then(() => {
@@ -144,8 +199,10 @@ const App: React.FC = () => {
       setCountdown(null);
       return;
     }
+
     if (syncStatus === 'IDLE') {
-      if (countdown === null) setCountdown(settings.autoSyncInterval);
+      setCountdown(settings.autoSyncInterval);
+      
       const timer = setInterval(() => {
         setCountdown(prev => {
           if (prev === null) return settings.autoSyncInterval;
@@ -241,7 +298,6 @@ const App: React.FC = () => {
         let idbTrades = await dbInstance.getAllTrades();
         let idbSettings = await dbInstance.getSettings();
         
-        // Priority to the language chosen at login page
         if (idbSettings) {
           setSettings({ ...idbSettings, language: settings.language });
         }
@@ -330,14 +386,21 @@ const App: React.FC = () => {
             </div>
           </div>
           <div className="flex items-center gap-1 sm:gap-2">
-            <div onClick={() => syncToCloud(trades, settings, true)} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all cursor-pointer border ${syncStatus === 'SYNCING' ? 'bg-blue-50 text-blue-500 border-blue-100' : syncStatus === 'SUCCESS' ? 'bg-emerald-50 text-emerald-500 border-emerald-100' : syncStatus === 'UNAUTHORIZED' ? 'bg-rose-600 text-white shadow-lg border-rose-500 ring-4 ring-rose-500/20 animate-pulse' : 'bg-white border-slate-100 text-slate-400 hover:bg-slate-50'}`}>
-              <div className="relative">
+            <div onClick={() => syncToCloud(trades, settings, true)} className={`group flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer border ${syncStatus === 'SYNCING' ? 'bg-blue-50 text-blue-500 border-blue-100' : syncStatus === 'SUCCESS' ? 'bg-emerald-50 text-emerald-500 border-emerald-100' : syncStatus === 'UNAUTHORIZED' ? 'bg-rose-600 text-white shadow-lg border-rose-500 ring-4 ring-rose-500/20 animate-pulse' : 'bg-white border-slate-100 text-slate-400 hover:bg-slate-50'}`}>
+              <div className="relative flex items-center gap-1.5">
                 {syncStatus === 'SYNCING' ? <RefreshCw size={14} className="animate-spin" /> : syncStatus === 'SUCCESS' ? <CheckCircle2 size={14} /> : syncStatus === 'UNAUTHORIZED' ? <CloudAlert size={14} /> : <Cloud size={14} />}
-                {countdown !== null && syncStatus === 'IDLE' && <div className="absolute -top-3 -right-3 w-5 h-5 bg-blue-600 text-white rounded-full flex items-center justify-center text-[8px] font-black shadow-lg border-2 border-white animate-in zoom-in duration-300">{countdown}</div>}
+                
+                {countdown !== null && syncStatus === 'IDLE' && (
+                  <div className="flex items-center gap-1 bg-blue-500 text-white px-1.5 py-0.5 rounded-lg shadow-sm border border-blue-400 animate-in slide-in-from-right-2 duration-300">
+                    <Timer size={10} strokeWidth={3} className="animate-pulse" />
+                    <span className="text-[9px] font-black mono">{countdown}</span>
+                  </div>
+                )}
               </div>
-              <div className="flex flex-col items-start leading-none ml-1">
+              
+              <div className="flex flex-col items-start leading-none">
                 <span className={`hidden md:inline text-[7px] font-black uppercase tracking-widest ${syncStatus === 'UNAUTHORIZED' ? 'text-white' : 'text-slate-900'}`}>{syncStatus === 'SYNCING' ? t.syncing : syncStatus === 'UNAUTHORIZED' ? t.unauthorized : 'Google Drive Sync'}</span>
-                {countdown !== null && syncStatus === 'IDLE' && <span className="text-[6px] font-black text-blue-500/70 uppercase tracking-tighter animate-pulse">{t.autoSyncIn.replace('{s}', countdown.toString())}</span>}
+                {countdown !== null && syncStatus === 'IDLE' && <span className="hidden md:inline text-[6px] font-black text-blue-500/70 uppercase tracking-tighter animate-pulse">{t.autoSyncIn.replace('{s}', countdown.toString())}</span>}
                 {settings.cloudUsedSize && syncStatus === 'IDLE' && <span className="hidden md:inline text-[6px] font-bold text-slate-400 mono">{formatSize(settings.cloudUsedSize)}{settings.cloudLimitSize ? ` / ${formatSize(settings.cloudLimitSize)}` : ''}</span>}
               </div>
             </div>
@@ -359,7 +422,9 @@ const App: React.FC = () => {
 
         {activeView === 'CALENDAR' ? (
           <div className="space-y-4">
-            <MonthSummary trades={trades} currentDate={currentDate} isPrivacyActive={isPrivacyActive} settings={settings} />
+            <div className="flex items-center justify-between px-2">
+               <MonthSummary trades={trades} currentDate={currentDate} isPrivacyActive={isPrivacyActive} settings={settings} />
+            </div>
             <TradeCalendar trades={trades} currentDate={currentDate} selectedDate={selectedDateKey} onDateChange={setCurrentDate} onSelectDay={setSelectedDateKey} onSelectTrade={setSelectedTrade} settings={settings} isPrivacyActive={isPrivacyActive} />
           </div>
         ) : activeView === 'CATEGORIES' ? <CategoriesView trades={trades} onSelectTrade={setSelectedTrade} settings={settings} /> : 
@@ -381,6 +446,11 @@ const App: React.FC = () => {
           <button onClick={() => setActiveView('SETTINGS')} className={`flex-1 flex flex-col items-center gap-1 ${activeView === 'SETTINGS' || activeView === 'ADMIN_PANEL' ? themeText : 'text-slate-400'}`}><SettingsIcon size={22} /><span className="text-[9px] font-black uppercase">{t.settings}</span></button>
         </div>
       </nav>
+
+      {/* Exit Toast UI */}
+      <div className={`fixed bottom-24 left-1/2 -translate-x-1/2 z-[5000] px-6 py-3 bg-slate-900/90 backdrop-blur-md text-white rounded-full text-[10px] font-black uppercase tracking-[0.2em] shadow-2xl transition-all duration-300 pointer-events-none ${showExitToast ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
+        {t.pressAgainToExit}
+      </div>
 
       {isAddModalOpen && <AddTradeModal onClose={() => setIsAddModalOpen(false)} onSave={handleSaveTrade} settings={settings} onUpdateSettings={handleUpdateSettings} />}
       {selectedTrade && <TradeDetailModal trade={selectedTrade} onClose={() => setSelectedTrade(null)} onDelete={handleDeleteTrade} onUpdate={handleUpdateTrade} settings={settings} mode={appMode} isPrivacyActive={isPrivacyActive} />}

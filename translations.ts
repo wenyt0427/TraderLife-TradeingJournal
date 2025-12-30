@@ -1,3 +1,4 @@
+
 import { Language } from './types';
 
 export const translations: Record<Language, any> = {
@@ -184,7 +185,8 @@ export const translations: Record<Language, any> = {
     done: '完成',
     confirm: '確認',
     cancel: '取消',
-    days: '天'
+    days: '天',
+    pressAgainToExit: '再按一次以退出程式'
   },
   'en': {
     calendar: 'Calendar',
@@ -369,7 +371,8 @@ export const translations: Record<Language, any> = {
     done: 'Done',
     confirm: 'Confirm',
     cancel: 'Cancel',
-    days: 'Days'
+    days: 'Days',
+    pressAgainToExit: 'Press again to exit'
   },
   'id': {
     calendar: 'Kalender',
@@ -554,6 +557,7 @@ export const translations: Record<Language, any> = {
     done: 'Selesai',
     confirm: 'Konfirmasi',
     cancel: 'Batal',
-    days: 'Hari'
+    days: 'Hari',
+    pressAgainToExit: 'Tekan lagi untuk keluar'
   }
 };
