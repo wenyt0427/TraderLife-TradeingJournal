@@ -3,6 +3,7 @@ export type AppMode = 'JOURNAL' | 'BACKTEST';
 export type TradeStatus = 'OPEN' | 'CLOSED';
 export type UserRole = 'USER' | 'ADMIN' | 'SUPER_ADMIN';
 export type AccountStatus = 'PENDING' | 'ACTIVE' | 'EXPIRED' | 'BLOCKED';
+export type Language = 'zh-TW' | 'en' | 'id';
 
 export interface Viewport {
   x: number; // percentage 0-100
@@ -86,6 +87,7 @@ export interface UserSettings {
   cloudUsedSize?: string;
   cloudLimitSize?: string;
   autoSyncInterval?: number; // seconds, 0 = manual
+  language: Language;
 }
 
 export type SyncStatus = 'IDLE' | 'SYNCING' | 'SUCCESS' | 'ERROR' | 'UNAUTHORIZED';

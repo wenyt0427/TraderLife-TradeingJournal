@@ -1,5 +1,4 @@
-
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { 
   createUserWithEmailAndPassword, 
   signInWithEmailAndPassword, 
@@ -15,12 +14,13 @@ import {
   getDoc
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 import { auth, db } from '../firebase';
-import { Mail, Lock, Key, CheckCircle2, AlertCircle, ArrowRight, Loader2, Gift } from 'lucide-react';
+import { Mail, Lock, Key, CheckCircle2, AlertCircle, ArrowRight, Loader2, Gift, Globe, ChevronDown } from 'lucide-react';
 import TraderLifeLogo from './Logo';
-import { UserRole, AccountStatus, UserProfile } from '../types';
+import { UserRole, AccountStatus, UserProfile, Language } from '../types';
+import { translations } from '../translations';
 
 interface AuthViewProps {
-  onSuccess: () => void;
+  onSuccess: (lang: Language) => void;
 }
 
 const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
@@ -32,6 +32,10 @@ const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [lang, setLang] = useState<Language>('zh-TW');
+  const [isLangOpen, setIsLangOpen] = useState(false);
+
+  const t = useMemo(() => translations[lang] || translations['zh-TW'], [lang]);
 
   const calculateExpiry = (duration: string) => {
     if (duration === 'INFINITE') return null;
@@ -71,7 +75,6 @@ const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
     const finalEmail = email.trim();
     const finalPassword = password.trim();
 
-    // 處理特權登入
     if (finalEmail === 'admin' && finalPassword === 'admin') {
       try {
         const adminEmail = 'admin@traderlife.com';
@@ -83,10 +86,10 @@ const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
           userCred = await createUserWithEmailAndPassword(auth, adminEmail, adminPass);
         }
         await ensureUserDoc(userCred.user, 'ADMIN', 'ACTIVE', null, true);
-        onSuccess();
+        onSuccess(lang);
         return;
       } catch (err: any) {
-        setError("特權登入失敗");
+        setError("Login failed");
         setLoading(false);
         return;
       }
@@ -95,16 +98,16 @@ const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
     try {
       if (isForgotPassword) {
         await sendPasswordResetEmail(auth, finalEmail);
-        setMessage("密碼重設郵件已寄出。");
+        setMessage("Password reset email sent.");
         setIsForgotPassword(false);
         setIsLogin(true);
       } else if (isLogin) {
         try {
           const userCred = await signInWithEmailAndPassword(auth, finalEmail, finalPassword);
           await ensureUserDoc(userCred.user); 
-          onSuccess();
+          onSuccess(lang);
         } catch (authErr: any) {
-          throw new Error("帳號或密碼錯誤。如果是新帳號，請等待管理員核准。");
+          throw new Error("Invalid credentials or account pending.");
         }
       } else {
         let role: UserRole = 'USER';
@@ -123,30 +126,23 @@ const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
             expiryDate = calculateExpiry(codeData.duration);
             if (codeData.type === 'ADMIN') role = 'ADMIN';
           } else {
-            throw new Error("無效的推薦碼。");
+            throw new Error("Invalid code.");
           }
         }
 
-        // 1. Firebase 註冊
         const userCredential = await createUserWithEmailAndPassword(auth, finalEmail, finalPassword);
-        
-        // 2. 建立資料庫文件
         await ensureUserDoc(userCredential.user, role, status, expiryDate, isApproved);
         
         if (!isApproved) {
-          setMessage("註冊成功！請等待管理員進行審核。");
+          setMessage("Registration successful! Waiting for approval.");
           setIsLogin(true);
         } else {
-          onSuccess();
+          onSuccess(lang);
         }
       }
     } catch (err: any) {
       console.error("Auth Error:", err);
-      let errorMsg = "身份驗證發生問題。";
-      if (err.code === 'auth/email-already-in-use') errorMsg = "此 Email 已經註冊過了，請直接登入。";
-      if (err.code === 'auth/invalid-email') errorMsg = "Email 格式不正確。";
-      if (err.code === 'auth/weak-password') errorMsg = "密碼太簡單（至少需要 6 位數）。";
-      setError(err.message || errorMsg);
+      setError(err.message || "Auth Error");
     } finally {
       setLoading(false);
     }
@@ -154,6 +150,26 @@ const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
 
   return (
     <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-[#f8fafc] p-6">
+      {/* Language Switcher for Login Page - Top Left & Collapsible */}
+      <div className="absolute top-6 left-6 z-[1010] flex flex-col items-start gap-1">
+        <button 
+          onClick={() => setIsLangOpen(!isLangOpen)}
+          className="flex items-center gap-2 bg-white shadow-sm p-1.5 rounded-2xl border border-slate-200 hover:bg-slate-50 transition-all"
+        >
+          <div className="p-1 text-blue-600"><Globe size={14} /></div>
+          <span className="text-[10px] font-black pr-2 uppercase">{lang === 'zh-TW' ? 'ZH' : lang.toUpperCase()}</span>
+          <ChevronDown size={10} className={`text-slate-400 transition-transform ${isLangOpen ? 'rotate-180' : ''}`} />
+        </button>
+        
+        {isLangOpen && (
+          <div className="flex flex-col gap-1 bg-white shadow-xl p-1 rounded-2xl border border-slate-100 animate-in slide-in-from-top-2 duration-200">
+            <button onClick={() => { setLang('zh-TW'); setIsLangOpen(false); }} className={`px-4 py-2 rounded-xl text-[9px] font-black text-left transition-all ${lang === 'zh-TW' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-50'}`}>繁體中文</button>
+            <button onClick={() => { setLang('en'); setIsLangOpen(false); }} className={`px-4 py-2 rounded-xl text-[9px] font-black text-left transition-all ${lang === 'en' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-50'}`}>English</button>
+            <button onClick={() => { setLang('id'); setIsLangOpen(false); }} className={`px-4 py-2 rounded-xl text-[9px] font-black text-left transition-all ${lang === 'id' ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-50'}`}>Bahasa Indonesia</button>
+          </div>
+        )}
+      </div>
+
       <div className="relative w-full max-w-md">
         <div className="flex flex-col items-center mb-8">
           <div className="bg-white p-4 rounded-3xl shadow-xl border border-slate-100 mb-4">
@@ -167,7 +183,7 @@ const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
         <div className="bg-white rounded-[2.5rem] border border-slate-200 shadow-2xl p-8 md:p-10">
           <div className="mb-8">
             <h2 className="text-xl font-black text-slate-900 tracking-tight">
-              {isForgotPassword ? '重設密碼' : isLogin ? '歡迎回來' : '建立帳號'}
+              {isForgotPassword ? 'Reset' : isLogin ? t.welcomeBack : t.register}
             </h2>
             <p className="text-[10px] font-bold text-slate-400 mt-1 uppercase tracking-widest">Smart Journal Engine</p>
           </div>
@@ -186,7 +202,7 @@ const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
             )}
 
             <div className="space-y-1">
-              <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Email / Account</label>
+              <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">{t.email}</label>
               <div className="relative">
                 <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
                 <input required type="text" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email" className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-3.5 pl-12 pr-4 text-xs font-bold text-slate-900 focus:outline-none" />
@@ -195,7 +211,7 @@ const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
 
             {!isForgotPassword && (
               <div className="space-y-1">
-                <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">Password</label>
+                <label className="text-[9px] font-black text-slate-500 uppercase tracking-widest ml-1">{t.password}</label>
                 <div className="relative">
                   <Lock className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
                   <input required type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password" className="w-full bg-slate-50 border border-slate-200 rounded-2xl py-3.5 pl-12 pr-4 text-xs font-bold text-slate-900 focus:outline-none" />
@@ -208,21 +224,21 @@ const AuthView: React.FC<AuthViewProps> = ({ onSuccess }) => {
                 <label className="text-[9px] font-black text-blue-600 uppercase tracking-widest ml-1 flex items-center gap-1"><Gift size={10} /> Discount Code (Optional)</label>
                 <div className="relative">
                   <Key className="absolute left-4 top-1/2 -translate-y-1/2 text-blue-400" size={16} />
-                  <input type="text" value={discountCode} onChange={(e) => setDiscountCode(e.target.value)} placeholder="推薦碼" className="w-full bg-blue-50/30 border border-blue-100 rounded-2xl py-3.5 pl-12 pr-4 text-xs font-black text-slate-900 focus:outline-none uppercase" />
+                  <input type="text" value={discountCode} onChange={(e) => setDiscountCode(e.target.value)} placeholder="Promo Code" className="w-full bg-blue-50/30 border border-blue-100 rounded-2xl py-3.5 pl-12 pr-4 text-xs font-black text-slate-900 focus:outline-none uppercase" />
                 </div>
               </div>
             )}
 
             <button disabled={loading} type="submit" className="w-full bg-slate-900 text-white font-black text-xs uppercase tracking-widest py-4 rounded-2xl shadow-xl transition-all active:scale-[0.98] flex items-center justify-center gap-2 mt-4 disabled:opacity-50">
-              {loading ? <Loader2 size={18} className="animate-spin" /> : <>{isForgotPassword ? '重設密碼' : isLogin ? '進入系統' : '註冊'} <ArrowRight size={16} /></>}
+              {loading ? <Loader2 size={18} className="animate-spin" /> : <>{isForgotPassword ? 'Reset' : isLogin ? t.login : t.register} <ArrowRight size={16} /></>}
             </button>
           </form>
 
           <div className="mt-8 flex flex-col items-center gap-4">
             <button onClick={() => { setIsLogin(!isLogin); setIsForgotPassword(false); setError(null); setMessage(null); }} className="text-[10px] font-black text-blue-600 uppercase tracking-widest hover:underline">
-              {isLogin ? '建立新帳號' : '返回登入'}
+              {isLogin ? t.createAccount : t.backToLogin}
             </button>
-            {isLogin && <button onClick={() => setIsForgotPassword(true)} className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">忘記密碼？</button>}
+            {isLogin && <button onClick={() => setIsForgotPassword(true)} className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">{t.forgotPassword}</button>}
           </div>
         </div>
       </div>

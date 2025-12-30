@@ -1,7 +1,7 @@
-
 import React, { useMemo, useState } from 'react';
 import { Trade, DayStats, UserSettings, CalendarLayout } from '../types';
 import { ChevronLeft, ChevronRight, LayoutGrid, List, ChevronDown, Filter, X, Triangle, AlertTriangle } from 'lucide-react';
+import { translations } from '../translations';
 
 interface TradeCalendarProps {
   trades: Trade[];
@@ -19,7 +19,14 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
   const [activeTagFilter, setActiveTagFilter] = useState<string | null>(null);
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
 
-  const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  const lang = settings?.language || 'zh-TW';
+  const t = translations[lang] || translations['zh-TW'];
+
+  const monthNames = lang === 'en' 
+    ? ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
+    : lang === 'id'
+    ? ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"]
+    : ["一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月"];
   
   const years = useMemo(() => {
     const endYear = new Date().getFullYear() + 1;
@@ -83,16 +90,16 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
     const year = currentDate.getFullYear();
     
     return trades
-      .filter((t: Trade) => {
-        const d = new Date(t.date);
+      .filter((trade: Trade) => {
+        const d = new Date(trade.date);
         const matchesMonth = d.getMonth() === month && d.getFullYear() === year;
-        const matchesTag = !activeTagFilter || t.tags?.includes(activeTagFilter);
+        const matchesTag = !activeTagFilter || trade.tags?.includes(activeTagFilter);
         return matchesMonth && matchesTag;
       })
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [trades, currentDate, activeTagFilter]);
 
-  const formatPnl = (val: number) => {
+  const formatPnlValue = (val: number) => {
     if (isPrivacyActive) return '••••';
     const absVal = Math.abs(val);
     const mode = settings?.pnlDisplayMode || 'ABBREVIATED';
@@ -109,6 +116,12 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
     for (let i = 0; i < firstDayOfMonth; i++) {
       days.push(<div key={`empty-${i}`} className="min-h-[55px] opacity-0"></div>);
     }
+
+    const weekLabels = lang === 'en' 
+      ? ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+      : lang === 'id'
+      ? ['M', 'S', 'S', 'R', 'K', 'J', 'S']
+      : ['日', '一', '二', '三', '四', '五', '六'];
 
     for (let d = 1; d <= daysInMonth; d++) {
       const date = new Date(currentDate.getFullYear(), currentDate.getMonth(), d);
@@ -166,14 +179,14 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
               {closedTradeCount > 0 ? (
                 <>
                   <div className={`text-[8px] font-black mono leading-tight ${pnlColor}`}>
-                    {!isPrivacyActive && dayStats.totalPnl > 0 ? '+' : ''}{formatPnl(dayStats.totalPnl)}
+                    {!isPrivacyActive && dayStats.totalPnl > 0 ? '+' : ''}{formatPnlValue(dayStats.totalPnl)}
                   </div>
                   <div className={`mt-0.5 px-1 py-0.5 rounded-md text-[6px] font-black mono ${rrBg}`}>
                       {avgRr}R
                   </div>
                 </>
               ) : (
-                <div className="text-[8px] font-black text-blue-400 uppercase tracking-tighter">Running</div>
+                <div className="text-[8px] font-black text-blue-400 uppercase tracking-tighter">{t.running}</div>
               )}
             </div>
           ) : (
@@ -184,7 +197,7 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
     }
     return (
       <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
-        {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map(day => (
+        {weekLabels.map(day => (
           <div key={day} className="text-[8px] font-black text-blue-900/70 text-center pb-1 uppercase tracking-[0.2em]">{day}</div>
         ))}
         {days}
@@ -203,7 +216,7 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
             <div className="flex items-center gap-2">
               <Filter size={11} className="text-blue-900/70" />
               <span className="text-[9px] font-black text-blue-900/70 uppercase tracking-widest">
-                篩選條件 {activeTagFilter ? `(#${activeTagFilter})` : ''}
+                {t.filterConditions} {activeTagFilter ? `(#${activeTagFilter})` : ''}
               </span>
             </div>
             <ChevronDown size={12} className={`text-blue-900/50 transition-transform duration-300 ${isFilterExpanded ? 'rotate-180' : ''}`} />
@@ -215,7 +228,7 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
                 onClick={() => setActiveTagFilter(null)}
                 className={`px-2.5 py-1 rounded-lg text-[8px] font-black uppercase transition-all shrink-0 ${!activeTagFilter ? 'bg-slate-900 text-white shadow-md' : 'bg-white border border-slate-100 text-blue-900/80 hover:border-slate-300'}`}
               >
-                All
+                {t.all}
               </button>
               {availableTags.map(tag => (
                 <button 
@@ -232,7 +245,7 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
 
         {filteredStripTrades.length === 0 ? (
           <div className="py-12 text-center bg-slate-50/50 rounded-[1.5rem] border border-dashed border-slate-200">
-            <p className="text-blue-900/60 text-[9px] font-black uppercase tracking-widest">無紀錄</p>
+            <p className="text-blue-900/60 text-[9px] font-black uppercase tracking-widest">{t.noRecords}</p>
           </div>
         ) : (
           <div className="space-y-2">
@@ -267,7 +280,7 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
                         <span className="text-[15px] font-black text-slate-900 tracking-tight mono uppercase">{trade.symbol}</span>
                         {isOpen ? (
                           <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-600 text-[7px] font-black tracking-widest uppercase">
-                            <AlertTriangle size={8} /> 持倉中
+                            <AlertTriangle size={8} /> {t.running}
                           </div>
                         ) : (
                           <span className={`px-1.5 py-0.5 rounded-md text-[7px] font-black tracking-widest uppercase ${
@@ -277,7 +290,7 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
                             ? 'bg-rose-50 text-rose-600' 
                             : 'bg-slate-50 text-blue-900/70'
                           }`}>
-                            {isWin ? 'WIN' : isLoss ? 'LOSS' : 'FLAT'}
+                            {isWin ? t.win.toUpperCase() : isLoss ? t.loss.toUpperCase() : t.flat.toUpperCase()}
                           </span>
                         )}
                       </div>

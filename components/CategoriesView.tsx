@@ -1,18 +1,22 @@
 import React, { useState, useMemo } from 'react';
-import { Trade } from '../types';
+import { Trade, UserSettings } from '../types';
 import { Tag as TagIcon, Search, Filter, Hash, ChevronRight, TrendingUp, TrendingDown, Image as ImageIcon, ChevronDown, AlertTriangle } from 'lucide-react';
+import { translations } from '../translations';
 
 interface CategoriesViewProps {
   trades: Trade[];
   onSelectTrade: (trade: Trade) => void;
+  settings?: UserSettings;
 }
 
-const CategoriesView: React.FC<CategoriesViewProps> = ({ trades, onSelectTrade }) => {
+const CategoriesView: React.FC<CategoriesViewProps> = ({ trades, onSelectTrade, settings }) => {
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
 
-  // 提取所有唯一標籤及其計數
+  const lang = settings?.language || 'zh-TW';
+  const t = translations[lang] || translations['zh-TW'];
+
   const tagData = useMemo(() => {
     const counts: Record<string, number> = {};
     trades.forEach(trade => {
@@ -21,11 +25,10 @@ const CategoriesView: React.FC<CategoriesViewProps> = ({ trades, onSelectTrade }
       });
     });
     return Object.entries(counts)
-      .sort((a, b) => b[1] - a[1]) // 按使用次數排序
+      .sort((a, b) => b[1] - a[1])
       .map(([tag, count]) => ({ tag, count }));
   }, [trades]);
 
-  // 根據選擇的標籤和搜尋關鍵字篩選交易
   const filteredTrades = useMemo(() => {
     return trades.filter(trade => {
       const matchesSearch = trade.symbol.toLowerCase().includes(searchQuery.toLowerCase()) || 
@@ -44,7 +47,6 @@ const CategoriesView: React.FC<CategoriesViewProps> = ({ trades, onSelectTrade }
 
   return (
     <div className="space-y-4 pb-24 animate-in fade-in duration-500">
-      {/* 頂部搜尋與標籤雲 - 可折疊式 */}
       <div className="glass-card rounded-[1.5rem] shadow-xl shadow-slate-200/50 overflow-hidden border border-slate-100">
         <button 
           onClick={() => setIsFilterExpanded(!isFilterExpanded)}
@@ -55,9 +57,9 @@ const CategoriesView: React.FC<CategoriesViewProps> = ({ trades, onSelectTrade }
               <Search size={16} />
             </div>
             <div className="text-left">
-              <span className="text-sm font-black text-slate-900 tracking-tight block">搜尋與篩選 (SEARCH & FILTER)</span>
+              <span className="text-sm font-black text-slate-900 tracking-tight block">{t.searchFilter} (SEARCH & FILTER)</span>
               <span className="text-[9px] font-black text-blue-900/70 uppercase tracking-widest">
-                {selectedTags.length > 0 ? `${selectedTags.length} 個標籤已選` : '輸入關鍵字或選擇標籤'}
+                {selectedTags.length > 0 ? `${selectedTags.length} ${t.tagsSelected}` : t.keywordPlaceholder}
               </span>
             </div>
           </div>
@@ -71,7 +73,7 @@ const CategoriesView: React.FC<CategoriesViewProps> = ({ trades, onSelectTrade }
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-blue-900/70" size={14} />
             <input 
               type="text" 
-              placeholder="搜尋交易標的或策略..." 
+              placeholder={t.searchPlaceholder} 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full bg-slate-50 border border-slate-100 rounded-xl py-2.5 pl-11 pr-4 text-[11px] font-black text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/20 transition-all"
@@ -81,14 +83,14 @@ const CategoriesView: React.FC<CategoriesViewProps> = ({ trades, onSelectTrade }
           <div className="space-y-2.5">
             <div className="flex items-center justify-between px-1">
               <h3 className="text-[9px] font-black text-slate-900 uppercase tracking-widest flex items-center gap-1.5">
-                <TagIcon size={11} className="text-blue-500" /> 策略標籤雲
+                <TagIcon size={11} className="text-blue-500" /> {t.tagCloud}
               </h3>
               {selectedTags.length > 0 && (
                 <button 
                   onClick={() => setSelectedTags([])}
                   className="text-[8px] font-black text-blue-500 uppercase hover:underline"
                 >
-                  清除全部 ({selectedTags.length})
+                  {t.clearAll} ({selectedTags.length})
                 </button>
               )}
             </div>
@@ -112,20 +114,19 @@ const CategoriesView: React.FC<CategoriesViewProps> = ({ trades, onSelectTrade }
                   </span>
                 </button>
               )) : (
-                <p className="text-[9px] font-black text-blue-900/50 uppercase tracking-widest py-1">目前尚無標籤紀錄</p>
+                <p className="text-[9px] font-black text-blue-900/50 uppercase tracking-widest py-1">{t.noDefaultTags}</p>
               )}
             </div>
           </div>
         </div>
       </div>
 
-      {/* 篩選結果列表 */}
       <div className="space-y-3">
         <div className="flex items-center justify-between px-2">
           <div className="flex items-center gap-2">
             <Filter size={12} className="text-blue-900/70" />
             <span className="text-[10px] font-black text-slate-900 uppercase tracking-wider">
-              符合條件的交易 ({filteredTrades.length})
+              {t.matchesFound} ({filteredTrades.length})
             </span>
           </div>
         </div>
@@ -140,7 +141,6 @@ const CategoriesView: React.FC<CategoriesViewProps> = ({ trades, onSelectTrade }
                   onClick={() => onSelectTrade(trade)}
                   className="group relative bg-white border border-slate-100 rounded-[1.2rem] p-3.5 cursor-pointer hover:shadow-lg hover:border-blue-100 transition-all duration-300 overflow-hidden"
                 >
-                  {/* 盈虧指示條 */}
                   <div className={`absolute left-0 top-0 bottom-0 w-1 ${
                     isOpen ? 'bg-blue-400' : (trade.pnl >= 0 ? 'bg-emerald-500' : 'bg-rose-500')
                   }`}></div>
@@ -153,7 +153,7 @@ const CategoriesView: React.FC<CategoriesViewProps> = ({ trades, onSelectTrade }
                         </span>
                         {isOpen && (
                           <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-600 text-[7px] font-black tracking-widest uppercase animate-pulse">
-                            <AlertTriangle size={8} /> 持倉中
+                            <AlertTriangle size={8} /> {t.running}
                           </span>
                         )}
                         <span className={`px-1.5 py-0.5 rounded-md text-[7px] font-black uppercase ${
@@ -176,7 +176,7 @@ const CategoriesView: React.FC<CategoriesViewProps> = ({ trades, onSelectTrade }
                         {isOpen ? '--' : (trade.pnl >= 0 ? '+' : '') + '$' + Math.abs(trade.pnl).toLocaleString()}
                       </div>
                       <div className="text-blue-900/60 text-[8px] font-black mono uppercase">
-                        {isOpen ? 'Running' : `${trade.rrRatio}R Ratio`}
+                        {isOpen ? t.running : `${trade.rrRatio}R Ratio`}
                       </div>
                     </div>
                   </div>
@@ -211,8 +211,8 @@ const CategoriesView: React.FC<CategoriesViewProps> = ({ trades, onSelectTrade }
         ) : (
           <div className="flex flex-col items-center justify-center py-12 bg-slate-50 rounded-[2rem] border border-dashed border-slate-200">
             <Hash size={32} className="text-blue-900/40 mb-2" />
-            <p className="text-blue-900/60 text-[11px] font-black uppercase tracking-widest">找不到相符的交易</p>
-            <p className="text-blue-900/40 text-[8px] font-black mt-1 uppercase">嘗試調整搜尋關鍵字或標籤組合</p>
+            <p className="text-blue-900/60 text-[11px] font-black uppercase tracking-widest">{t.noMatches}</p>
+            <p className="text-blue-900/40 text-[8px] font-black mt-1 uppercase">{t.tryAdjusting}</p>
           </div>
         )}
       </div>

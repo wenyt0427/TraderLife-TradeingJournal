@@ -1,7 +1,8 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { X, Check, DollarSign, Activity, Trash2, ChevronDown, Clock, Calendar as CalendarIcon, Type, Plus, Tag as TagIcon, Sparkles, Image as ImageIcon, MapPin, AlignLeft, Hash, Target, Save, Maximize2, Edit2, Crop, LayoutList } from 'lucide-react';
 import { Trade, TradeSide, UserSettings, TradeImage, Viewport, TradeStatus } from '../types';
 import { compressImage } from '../imageUtils';
+import { translations } from '../translations';
 
 interface AddTradeModalProps {
   onClose: () => void;
@@ -15,7 +16,8 @@ const ViewportEditor: React.FC<{
   initialViewport?: Viewport;
   onConfirm: (v: Viewport) => void;
   onCancel: () => void;
-}> = ({ image, initialViewport, onConfirm, onCancel }) => {
+  t: any;
+}> = ({ image, initialViewport, onConfirm, onCancel, t }) => {
   const [vp, setVp] = useState<Viewport>(initialViewport || { x: 0, y: 0, w: 100, h: 100 });
   const containerRef = useRef<HTMLDivElement>(null);
   const [isDragging, setIsDragging] = useState<'move' | 'nw' | 'ne' | 'sw' | 'se' | null>(null);
@@ -88,7 +90,7 @@ const ViewportEditor: React.FC<{
         <div className="flex justify-between items-center text-white">
           <div className="flex items-center gap-2">
             <Crop size={20} className="text-blue-400" />
-            <h3 className="font-black text-sm uppercase tracking-widest">調整可視範圍 (VIEWPORT)</h3>
+            <h3 className="font-black text-sm uppercase tracking-widest">{t.viewportTitle}</h3>
           </div>
           <button onClick={onCancel} className="p-2 hover:bg-white/10 rounded-full transition-colors"><X size={20}/></button>
         </div>
@@ -123,9 +125,9 @@ const ViewportEditor: React.FC<{
         </div>
 
         <div className="flex gap-3">
-          <button onClick={() => setVp({x:0,y:0,w:100,h:100})} className="flex-1 py-3 bg-white/5 hover:bg-white/10 text-white font-black text-[10px] uppercase tracking-[0.2em] rounded-xl transition-all border border-white/10">重置範圍</button>
+          <button onClick={() => setVp({x:0,y:0,w:100,h:100})} className="flex-1 py-3 bg-white/5 hover:bg-white/10 text-white font-black text-[10px] uppercase tracking-[0.2em] rounded-xl transition-all border border-white/10">{t.resetRange}</button>
           <button onClick={() => onConfirm(vp)} className="flex-[2] py-4 bg-blue-600 hover:bg-blue-700 text-white font-black text-[10px] uppercase tracking-[0.3em] rounded-xl transition-all shadow-xl shadow-blue-500/20 flex items-center justify-center gap-2">
-            <Check size={16} strokeWidth={3} /> 確認範圍
+            <Check size={16} strokeWidth={3} /> {t.confirmRange}
           </button>
         </div>
       </div>
@@ -134,6 +136,8 @@ const ViewportEditor: React.FC<{
 };
 
 const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings, onUpdateSettings }) => {
+  const t = useMemo(() => translations[settings.language] || translations['zh-TW'], [settings.language]);
+  
   const [useTime, setUseTime] = useState(settings?.defaultTimePrecision === 'DATE_TIME');
   const [dateValue, setDateValue] = useState(new Date().toISOString().split('T')[0]);
   const [dateTimeValue, setDateTimeValue] = useState(new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16));
@@ -200,7 +204,6 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
     try {
       const fileArray = Array.from(files);
       for (const file of fileArray) {
-        // 使用壓縮引擎處理圖片
         const compressedData = await compressImage(file);
         setImages(prev => {
           const newList = [...prev, { data: compressedData, description: '' }];
@@ -210,7 +213,6 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
       }
     } catch (err) {
       console.error("Image processing failed:", err);
-      alert("圖片處理失敗，請重試。");
     } finally {
       setIsCompressing(false);
     }
@@ -301,23 +303,17 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    
-    if (!symbol) { alert("請選擇或新增交易標的"); return; }
-    
+    if (!symbol) return;
     let parsedPnl = 0;
     let parsedRr = 0;
-
     if (status === 'CLOSED') {
       parsedPnl = parseFloat(pnl);
       parsedRr = parseFloat(rrRatio);
-      if (isNaN(parsedPnl)) { alert("請輸入正確的盈虧金額"); return; }
-      if (isNaN(parsedRr)) { alert("請輸入正確的盈虧比"); return; }
+      if (isNaN(parsedPnl) || isNaN(parsedRr)) return;
     } else {
-      // For OPEN trades, try to parse but allow 0/NaN defaults
       parsedPnl = parseFloat(pnl) || 0;
       parsedRr = parseFloat(rrRatio) || 0;
     }
-
     const finalDate = useTime ? new Date(dateTimeValue).toISOString() : new Date(dateValue).toISOString();
     onSave({ 
       date: finalDate, 
@@ -346,49 +342,48 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
           <form onSubmit={handleSubmit} className="p-6 space-y-5">
             <div>
               <span className="text-[9px] font-black text-blue-500 uppercase tracking-widest block mb-0.5">Editor</span>
-              <h2 className="text-xl font-black text-slate-900 tracking-tight">紀錄這筆交易</h2>
+              <h2 className="text-xl font-black text-slate-900 tracking-tight">{t.recordTrade}</h2>
             </div>
             
             <div className="space-y-4">
               <div className="p-4 bg-slate-50 rounded-[1.5rem] border border-slate-100 space-y-4">
-                {/* Status Toggle */}
                 <div className="space-y-1">
-                  <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">Trade Status</label>
+                  <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">{t.tradeStatus}</label>
                   <div className="flex gap-1 p-1 bg-white rounded-xl border border-slate-200">
-                    <button type="button" onClick={() => setStatus('OPEN')} className={`flex-1 py-1.5 rounded-lg text-[10px] font-black transition-all flex items-center justify-center gap-1.5 ${status === 'OPEN' ? 'bg-blue-600 text-white shadow-sm' : 'text-blue-900/40 hover:bg-slate-50'}`}><LayoutList size={12} />持倉中</button>
-                    <button type="button" onClick={() => setStatus('CLOSED')} className={`flex-1 py-1.5 rounded-lg text-[10px] font-black transition-all flex items-center justify-center gap-1.5 ${status === 'CLOSED' ? 'bg-emerald-600 text-white shadow-sm' : 'text-blue-900/40 hover:bg-slate-50'}`}><Check size={12} />已平倉</button>
+                    <button type="button" onClick={() => setStatus('OPEN')} className={`flex-1 py-1.5 rounded-lg text-[10px] font-black transition-all flex items-center justify-center gap-1.5 ${status === 'OPEN' ? 'bg-blue-600 text-white shadow-sm' : 'text-blue-900/40 hover:bg-slate-50'}`}><LayoutList size={12} />{t.running}</button>
+                    <button type="button" onClick={() => setStatus('CLOSED')} className={`flex-1 py-1.5 rounded-lg text-[10px] font-black transition-all flex items-center justify-center gap-1.5 ${status === 'CLOSED' ? 'bg-emerald-600 text-white shadow-sm' : 'text-blue-900/40 hover:bg-slate-50'}`}><Check size={12} />{t.closed}</button>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1 relative" ref={symbolRef}>
-                    <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">Symbol</label>
-                    <button type="button" onClick={() => setShowSymbolDropdown(!showSymbolDropdown)} className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-[11px] font-black text-slate-900 focus:outline-none flex items-center justify-between"><span className="truncate">{symbol || '選擇標的'}</span><ChevronDown size={14} className={`text-slate-400 transition-transform ${showSymbolDropdown ? 'rotate-180' : ''}`} /></button>
+                    <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">{t.frequentSymbols}</label>
+                    <button type="button" onClick={() => setShowSymbolDropdown(!showSymbolDropdown)} className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-[11px] font-black text-slate-900 focus:outline-none flex items-center justify-between"><span className="truncate">{symbol || t.selectSymbol}</span><ChevronDown size={14} className={`text-slate-400 transition-transform ${showSymbolDropdown ? 'rotate-180' : ''}`} /></button>
                     {showSymbolDropdown && (
                       <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-[110] max-h-56 overflow-hidden flex flex-col">
                         {!isAddingNewSymbol ? (
                           <>
                             <div className="overflow-y-auto max-h-40">{settings.frequentSymbols.map(s => <button key={s} type="button" onClick={() => {setSymbol(s); setShowSymbolDropdown(false);}} className={`w-full text-left px-3 py-2.5 text-[10px] font-black hover:bg-slate-50 transition-colors flex items-center justify-between ${symbol === s ? 'text-blue-600 bg-blue-50/50' : 'text-slate-700'}`}>{s}{symbol === s && <Check size={12} />}</button>)}</div>
-                            <button type="button" onClick={() => setIsAddingNewSymbol(true)} className="w-full text-left px-3 py-3 text-[10px] font-black text-blue-600 border-t border-slate-100 hover:bg-blue-50 flex items-center gap-2"><Plus size={12} strokeWidth={3} /> 新增自定義商品</button>
+                            <button type="button" onClick={() => setIsAddingNewSymbol(true)} className="w-full text-left px-3 py-3 text-[10px] font-black text-blue-600 border-t border-slate-100 hover:bg-blue-50 flex items-center gap-2"><Plus size={12} strokeWidth={3} /> {t.addCustomSymbol}</button>
                           </>
                         ) : (
-                          <div className="p-2 animate-in fade-in slide-in-from-top-1 bg-blue-50/30"><div className="flex gap-1.5 items-center"><input autoFocus type="text" placeholder="例如: SOLUSDT" value={newSymbolValue} onChange={(e) => setNewSymbolValue(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddNewSymbol())} className="min-w-0 flex-1 bg-white border border-blue-200 rounded-lg py-1.5 px-2 text-[10px] font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20"/><button type="button" onClick={handleAddNewSymbol} className="flex-shrink-0 p-1.5 bg-emerald-500 text-white rounded-lg active:scale-90 transition-all shadow-sm"><Check size={16} strokeWidth={3} /></button><button type="button" onClick={() => setIsAddingNewSymbol(false)} className="flex-shrink-0 p-1.5 bg-slate-200 text-slate-500 rounded-lg active:scale-90 transition-all"><X size={16} strokeWidth={3} /></button></div></div>
+                          <div className="p-2 animate-in fade-in slide-in-from-top-1 bg-blue-50/30"><div className="flex gap-1.5 items-center"><input autoFocus type="text" placeholder="SOLUSDT" value={newSymbolValue} onChange={(e) => setNewSymbolValue(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddNewSymbol())} className="min-w-0 flex-1 bg-white border border-blue-200 rounded-lg py-1.5 px-2 text-[10px] font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20"/><button type="button" onClick={handleAddNewSymbol} className="flex-shrink-0 p-1.5 bg-emerald-500 text-white rounded-lg active:scale-90 transition-all shadow-sm"><Check size={16} strokeWidth={3} /></button><button type="button" onClick={() => setIsAddingNewSymbol(false)} className="flex-shrink-0 p-1.5 bg-slate-200 text-slate-500 rounded-lg active:scale-90 transition-all"><X size={16} strokeWidth={3} /></button></div></div>
                         )}
                       </div>
                     )}
                   </div>
                   <div className="space-y-1 relative" ref={sessionRef}>
-                    <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">Session</label>
-                    <button type="button" onClick={() => setShowSessionDropdown(!showSessionDropdown)} className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-[11px] font-black text-slate-900 focus:outline-none flex items-center justify-between"><span className="truncate">{session || '選擇時段'}</span><ChevronDown size={14} className={`text-slate-400 transition-transform ${showSessionDropdown ? 'rotate-180' : ''}`} /></button>
+                    <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">{t.tradingSessions}</label>
+                    <button type="button" onClick={() => setShowSessionDropdown(!showSessionDropdown)} className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-[11px] font-black text-slate-900 focus:outline-none flex items-center justify-between"><span className="truncate">{session || t.selectSession}</span><ChevronDown size={14} className={`text-slate-400 transition-transform ${showSessionDropdown ? 'rotate-180' : ''}`} /></button>
                     {showSessionDropdown && (
                       <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl z-[110] max-h-56 overflow-hidden flex flex-col">
                         {!isAddingNewSession ? (
                           <>
                             <div className="overflow-y-auto max-h-40">{settings.frequentSessions.map(s => <button key={s} type="button" onClick={() => {setSession(s); setShowSessionDropdown(false);}} className={`w-full text-left px-3 py-2.5 text-[10px] font-black hover:bg-slate-50 transition-colors flex items-center justify-between ${session === s ? 'text-blue-600 bg-blue-50/50' : 'text-slate-700'}`}>{s}{session === s && <Check size={12} />}</button>)}</div>
-                            <button type="button" onClick={() => setIsAddingNewSession(true)} className="w-full text-left px-3 py-3 text-[10px] font-black text-blue-600 border-t border-slate-100 hover:bg-blue-50 flex items-center gap-2"><Plus size={12} strokeWidth={3} /> 新增自定義時段</button>
+                            <button type="button" onClick={() => setIsAddingNewSession(true)} className="w-full text-left px-3 py-3 text-[10px] font-black text-blue-600 border-t border-slate-100 hover:bg-blue-50 flex items-center gap-2"><Plus size={12} strokeWidth={3} /> {t.addCustomSession}</button>
                           </>
                         ) : (
-                          <div className="p-2 animate-in fade-in slide-in-from-top-1 bg-blue-50/30"><div className="flex gap-1.5 items-center"><input autoFocus type="text" placeholder="例如: 凌晨盤" value={newSessionValue} onChange={(e) => setNewSessionValue(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddNewSession())} className="min-w-0 flex-1 bg-white border border-blue-200 rounded-lg py-1.5 px-2 text-[10px] font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20"/><button type="button" onClick={handleAddNewSession} className="flex-shrink-0 p-1.5 bg-emerald-500 text-white rounded-lg active:scale-90 transition-all shadow-sm"><Check size={16} strokeWidth={3} /></button><button type="button" onClick={() => setIsAddingNewSession(false)} className="flex-shrink-0 p-1.5 bg-slate-200 text-slate-500 rounded-lg active:scale-90 transition-all"><X size={16} strokeWidth={3} /></button></div></div>
+                          <div className="p-2 animate-in fade-in slide-in-from-top-1 bg-blue-50/30"><div className="flex gap-1.5 items-center"><input autoFocus type="text" placeholder="..." value={newSessionValue} onChange={(e) => setNewSessionValue(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddNewSession())} className="min-w-0 flex-1 bg-white border border-blue-200 rounded-lg py-1.5 px-2 text-[10px] font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20"/><button type="button" onClick={handleAddNewSession} className="flex-shrink-0 p-1.5 bg-emerald-500 text-white rounded-lg active:scale-90 transition-all shadow-sm"><Check size={16} strokeWidth={3} /></button><button type="button" onClick={() => setIsAddingNewSession(false)} className="flex-shrink-0 p-1.5 bg-slate-200 text-slate-500 rounded-lg active:scale-90 transition-all"><X size={16} strokeWidth={3} /></button></div></div>
                         )}
                       </div>
                     )}
@@ -396,7 +391,7 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
                 </div>
 
                 <div className="space-y-2">
-                  <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">Execution Time</label>
+                  <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">{t.executionTime}</label>
                   <div className="flex items-center gap-2">
                     <input required type={useTime ? "datetime-local" : "date"} value={useTime ? dateTimeValue : dateValue} onChange={(e) => useTime ? setDateTimeValue(e.target.value) : setDateValue(e.target.value)} className="flex-1 bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-[11px] font-black text-slate-900 focus:outline-none mono" />
                     <button type="button" onClick={() => setUseTime(!useTime)} className={`p-2.5 rounded-xl transition-colors ${useTime ? 'bg-blue-600 text-white' : 'bg-slate-200 text-blue-900/40'}`}><Clock size={16} /></button>
@@ -405,14 +400,14 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
 
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1">
-                    <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">Side</label>
+                    <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">{t.position}</label>
                     <div className="flex gap-1 p-1 bg-white rounded-xl border border-slate-200">
                       <button type="button" onClick={() => setSide('LONG')} className={`flex-1 py-1.5 rounded-lg text-[10px] font-black transition-all ${side === 'LONG' ? 'bg-emerald-500 text-white shadow-sm' : 'text-blue-900/40 hover:bg-slate-50'}`}>LONG</button>
                       <button type="button" onClick={() => setSide('SHORT')} className={`flex-1 py-1.5 rounded-lg text-[10px] font-black transition-all ${side === 'SHORT' ? 'bg-rose-500 text-white shadow-sm' : 'text-blue-900/40 hover:bg-slate-50'}`}>SHORT</button>
                     </div>
                   </div>
                   <div className="space-y-1 relative" ref={rrRef}>
-                    <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">RR Ratio {status === 'OPEN' && '(Optional)'}</label>
+                    <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">{t.frequentRr} {status === 'OPEN' && '(Optional)'}</label>
                     <div className="relative">
                       <input required={status === 'CLOSED'} type="number" step="0.1" placeholder="2.0" value={rrRatio} onChange={(e) => setRrRatio(e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl py-2.5 pl-3 pr-10 text-[11px] font-black text-slate-900 focus:outline-none mono" />
                       <button type="button" onClick={() => setShowRrDropdown(!showRrDropdown)} className="absolute right-0 top-0 bottom-0 px-2 text-slate-400 hover:text-blue-600 transition-colors"><ChevronDown size={14} className={`transition-transform ${showRrDropdown ? 'rotate-180' : ''}`} /></button>
@@ -422,10 +417,10 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
                         {!isAddingNewRr ? (
                           <>
                             <div className="overflow-y-auto max-h-40">{settings.frequentRrRatios.map(r => <button key={r} type="button" onClick={() => {setRrRatio(r.toString()); setShowRrDropdown(false);}} className={`w-full text-left px-3 py-2.5 text-[10px] font-black hover:bg-slate-50 transition-colors flex items-center justify-between ${rrRatio === r.toString() ? 'text-blue-600 bg-blue-50/50' : 'text-slate-700'}`}>{r}R{rrRatio === r.toString() && <Check size={12} />}</button>)}</div>
-                            <button type="button" onClick={() => setIsAddingNewRr(true)} className="w-full text-left px-3 py-3 text-[10px] font-black text-blue-600 border-t border-slate-100 hover:bg-blue-50 flex items-center gap-2"><Plus size={12} strokeWidth={3} /> 新增常用盈虧比</button>
+                            <button type="button" onClick={() => setIsAddingNewRr(true)} className="w-full text-left px-3 py-3 text-[10px] font-black text-blue-600 border-t border-slate-100 hover:bg-blue-50 flex items-center gap-2"><Plus size={12} strokeWidth={3} /> {t.addCustomRr || 'Add Custom RR'}</button>
                           </>
                         ) : (
-                          <div className="p-2 animate-in fade-in slide-in-from-top-1 bg-blue-50/30"><div className="flex gap-1.5 items-center"><input autoFocus type="number" step="0.1" placeholder="例如: 2.5" value={newRrValue} onChange={(e) => setNewRrValue(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddNewRr())} className="min-w-0 flex-1 bg-white border border-blue-200 rounded-lg py-1.5 px-2 text-[10px] font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20"/><button type="button" onClick={handleAddNewRr} className="flex-shrink-0 p-1.5 bg-emerald-500 text-white rounded-lg active:scale-90 transition-all shadow-sm"><Check size={16} strokeWidth={3} /></button><button type="button" onClick={() => setIsAddingNewRr(false)} className="flex-shrink-0 p-1.5 bg-slate-200 text-slate-500 rounded-lg active:scale-90 transition-all"><X size={16} strokeWidth={3} /></button></div></div>
+                          <div className="p-2 animate-in fade-in slide-in-from-top-1 bg-blue-50/30"><div className="flex gap-1.5 items-center"><input autoFocus type="number" step="0.1" placeholder="2.5" value={newRrValue} onChange={(e) => setNewRrValue(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleAddNewRr())} className="min-w-0 flex-1 bg-white border border-blue-200 rounded-lg py-1.5 px-2 text-[10px] font-black focus:outline-none focus:ring-2 focus:ring-blue-500/20"/><button type="button" onClick={handleAddNewRr} className="flex-shrink-0 p-1.5 bg-emerald-500 text-white rounded-lg active:scale-90 transition-all shadow-sm"><Check size={16} strokeWidth={3} /></button><button type="button" onClick={() => setIsAddingNewRr(false)} className="flex-shrink-0 p-1.5 bg-slate-200 text-slate-500 rounded-lg active:scale-90 transition-all"><X size={16} strokeWidth={3} /></button></div></div>
                         )}
                       </div>
                     )}
@@ -433,33 +428,33 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">P&L ($) {status === 'OPEN' && '(Optional)'}</label>
+                  <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">{t.pnlAmount} {status === 'OPEN' && '(Optional)'}</label>
                   <input required={status === 'CLOSED'} type="number" step="0.01" placeholder="0.00" value={pnl} onChange={(e) => setPnl(e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-[11px] font-black text-slate-900 focus:outline-none mono" />
                 </div>
               </div>
 
               <div className="space-y-2">
-                <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1 flex items-center gap-1.5"><TagIcon size={10} /> Strategy Tags</label>
+                <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1 flex items-center gap-1.5"><TagIcon size={10} /> {t.strategyTagsLabel}</label>
                 <div className="p-4 bg-slate-50 border border-slate-100 rounded-[1.5rem]">
-                  <div className="flex flex-wrap gap-1.5">{settings?.frequentTags && settings.frequentTags.length > 0 ? settings.frequentTags.map(tag => <button key={tag} type="button" onClick={() => toggleTag(tag)} className={`px-2.5 py-1.5 rounded-lg text-[9px] font-black transition-all border ${selectedTags.includes(tag) ? 'bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-100' : 'bg-white border-slate-200 text-blue-900/40 hover:border-blue-300'}`}>#{tag}</button>) : <span className="text-[9px] font-black text-blue-900/20 uppercase tracking-widest">無預設標籤</span>}</div>
+                  <div className="flex flex-wrap gap-1.5">{settings?.frequentTags && settings.frequentTags.length > 0 ? settings.frequentTags.map(tag => <button key={tag} type="button" onClick={() => toggleTag(tag)} className={`px-2.5 py-1.5 rounded-lg text-[9px] font-black transition-all border ${selectedTags.includes(tag) ? 'bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-100' : 'bg-white border-slate-200 text-blue-900/40 hover:border-blue-300'}`}>#{tag}</button>) : <span className="text-[9px] font-black text-blue-900/20 uppercase tracking-widest">{t.noDefaultTags}</span>}</div>
                 </div>
               </div>
 
               <div className="space-y-1">
-                <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">Notes</label>
-                <textarea rows={3} placeholder="寫下你的交易想法..." value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 text-[11px] text-slate-900 focus:outline-none resize-none font-bold" />
+                <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">{t.notes}</label>
+                <textarea rows={3} placeholder={t.notesPlaceholder} value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 text-[11px] text-slate-900 focus:outline-none resize-none font-bold" />
               </div>
 
               <div className="space-y-6 pt-2">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <div className="w-2 h-5 bg-blue-600 rounded-full"></div>
-                    <h3 className="text-[11px] font-black text-slate-900 uppercase tracking-widest flex items-center gap-2"><ImageIcon size={14} className="text-blue-500" /> Chart Evidence</h3>
+                    <h3 className="text-[11px] font-black text-slate-900 uppercase tracking-widest flex items-center gap-2"><ImageIcon size={14} className="text-blue-500" /> {t.chartEvidence}</h3>
                   </div>
                   <div className="flex items-center gap-3">
                     <label className={`flex items-center gap-2 px-3 py-1.5 bg-blue-600 text-white rounded-xl text-[10px] font-black uppercase shadow-lg shadow-blue-100 hover:bg-blue-700 transition-all cursor-pointer active:scale-95 ${isCompressing ? 'opacity-50 pointer-events-none' : ''}`}>
                       {isCompressing ? <div className="w-3.5 h-3.5 border-2 border-white/20 border-t-white rounded-full animate-spin"></div> : <Plus size={14} strokeWidth={3} />}
-                      {isCompressing ? '處理中...' : 'Add Chart'}
+                      {isCompressing ? t.processing : t.addChart}
                       <input type="file" multiple accept="image/*" className="hidden" onChange={(e) => handleFiles(e.target.files)} disabled={isCompressing} />
                     </label>
                     {images.length > 1 && <div className="px-3 py-1 bg-slate-100 rounded-lg text-[10px] font-black text-blue-900/70 mono tracking-tighter">{activeImageIndex + 1} OF {images.length}</div>}
@@ -474,46 +469,18 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
                           {images.map((img, idx) => {
                             const isFull = !img.viewport || (img.viewport.x === 0 && img.viewport.y === 0 && img.viewport.w === 100 && img.viewport.h === 100);
                             const naturalRatio = imageRatios[idx] || 1;
-                            
                             const padBottom = (img.viewport && img.viewport.w > 0) ? (img.viewport.h / img.viewport.w) * naturalRatio * 100 : 60;
                             const zoomWidth = (img.viewport && img.viewport.w > 0) ? (100 / img.viewport.w) * 100 : 100;
                             const leftOffset = (img.viewport && img.viewport.w > 0) ? -(img.viewport.x / img.viewport.w) * 100 : 0;
                             const topOffset = (img.viewport && img.viewport.h > 0) ? -(img.viewport.y / img.viewport.h) * 100 : 0;
-
                             return (
                               <div key={idx} className="min-w-full flex items-center justify-center relative p-1">
                                 <div className="relative w-full bg-slate-950 border border-slate-200 rounded-[2rem] shadow-2xl overflow-hidden pointer-events-auto">
                                   {isFull ? (
-                                    <img 
-                                      src={img.data} 
-                                      onLoad={(e) => {
-                                        const r = e.currentTarget.naturalHeight / e.currentTarget.naturalWidth;
-                                        if (Number.isFinite(r)) setImageRatios(prev => ({ ...prev, [idx]: r }));
-                                      }}
-                                      className="block w-full h-auto max-h-[70vh] object-contain select-none" 
-                                      alt={`Evidence ${idx + 1}`} 
-                                      draggable={false}
-                                    />
+                                    <img src={img.data} onLoad={(e) => { const r = e.currentTarget.naturalHeight / e.currentTarget.naturalWidth; if (Number.isFinite(r)) setImageRatios(prev => ({ ...prev, [idx]: r })); }} className="block w-full h-auto max-h-[70vh] object-contain select-none" alt={`Evidence ${idx + 1}`} draggable={false} />
                                   ) : (
                                     <div className="w-full relative overflow-hidden" style={{ paddingBottom: `${padBottom}%` }}>
-                                      <img 
-                                        src={img.data} 
-                                        onLoad={(e) => {
-                                          const r = e.currentTarget.naturalHeight / e.currentTarget.naturalWidth;
-                                          if (Number.isFinite(r)) setImageRatios(prev => ({ ...prev, [idx]: r }));
-                                        }}
-                                        className="absolute block select-none" 
-                                        style={{
-                                          width: `${zoomWidth}%`,
-                                          left: `${leftOffset}%`,
-                                          top: `${topOffset}%`,
-                                          height: 'auto',
-                                          maxWidth: 'none',
-                                          maxHeight: 'none'
-                                        }}
-                                        alt={`Evidence ${idx + 1}`} 
-                                        draggable={false}
-                                      />
+                                      <img src={img.data} onLoad={(e) => { const r = e.currentTarget.naturalHeight / e.currentTarget.naturalWidth; if (Number.isFinite(r)) setImageRatios(prev => ({ ...prev, [idx]: r })); }} className="absolute block select-none" style={{ width: `${zoomWidth}%`, left: `${leftOffset}%`, top: `${topOffset}%`, height: 'auto', maxWidth: 'none', maxHeight: 'none' }} alt={`Evidence ${idx + 1}`} draggable={false} />
                                     </div>
                                   )}
                                   <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover/carousel:opacity-100 transition-all z-10">
@@ -532,25 +499,25 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
                       <div className="mt-8">
                         {isEditingDescription ? (
                           <div className="flex flex-col gap-3 animate-in fade-in slide-in-from-top-4 bg-blue-50/50 p-6 rounded-3xl border border-blue-100">
-                            <div className="flex items-center justify-between mb-1"><span className="text-[10px] font-black text-blue-600 uppercase tracking-widest">Editing Annotation for Chart #{activeImageIndex + 1}</span><button type="button" onClick={() => setIsEditingDescription(false)} className="text-blue-400 hover:text-blue-600 transition-colors"><X size={14}/></button></div>
-                            <textarea autoFocus rows={4} value={currentImage?.description || ''} onChange={(e) => updateImageDescription(activeImageIndex, e.target.value)} className="w-full bg-white border border-blue-200 rounded-2xl px-5 py-4 text-xs font-bold focus:outline-none focus:ring-4 focus:ring-blue-500/10 resize-none shadow-sm" placeholder="為此截圖添加具體描述..." />
-                            <button type="button" onClick={() => setIsEditingDescription(false)} className="self-end px-6 py-2 bg-blue-600 text-white rounded-xl text-[11px] font-black uppercase shadow-xl shadow-blue-200 hover:bg-blue-700 active:scale-95 transition-all">Save Changes</button>
+                            <div className="flex items-center justify-between mb-1"><span className="text-[10px] font-black text-blue-600 uppercase tracking-widest">{t.editAnnotation} #{activeImageIndex + 1}</span><button type="button" onClick={() => setIsEditingDescription(false)} className="text-blue-400 hover:text-blue-600 transition-colors"><X size={14}/></button></div>
+                            <textarea autoFocus rows={4} value={currentImage?.description || ''} onChange={(e) => updateImageDescription(activeImageIndex, e.target.value)} className="w-full bg-white border border-blue-200 rounded-2xl px-5 py-4 text-xs font-bold focus:outline-none focus:ring-4 focus:ring-blue-500/10 resize-none shadow-sm" placeholder={t.annotationPlaceholder} />
+                            <button type="button" onClick={() => setIsEditingDescription(false)} className="self-end px-6 py-2 bg-blue-600 text-white rounded-xl text-[11px] font-black uppercase shadow-xl shadow-blue-200 hover:bg-blue-700 active:scale-95 transition-all">{t.saveChanges}</button>
                           </div>
                         ) : (
                           <div onClick={() => setIsEditingDescription(true)} className="group flex flex-col gap-3 bg-slate-50/50 p-6 rounded-[2rem] border-2 border-transparent hover:border-blue-100 hover:bg-white transition-all cursor-pointer shadow-sm">
-                            <div className="flex items-center justify-between"><div className="flex items-center gap-2"><AlignLeft size={12} className="text-blue-900/60 group-hover:text-blue-500 transition-colors" /><span className="text-[9px] font-black text-blue-900/70 uppercase tracking-widest">Chart Analysis & Remarks</span></div><div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-all text-blue-500"><Edit2 size={10} /><span className="text-[8px] font-black uppercase">Edit Note</span></div></div>
-                            <p className={`text-[11px] font-black uppercase tracking-tight leading-relaxed whitespace-pre-wrap ${currentImage?.description ? 'text-blue-900/80' : 'text-blue-900/50 italic'}`}>{currentImage?.description || 'Click to add specific notes for this chart screenshot...'}</p>
+                            <div className="flex items-center justify-between"><div className="flex items-center gap-2"><AlignLeft size={12} className="text-blue-900/60 group-hover:text-blue-500 transition-colors" /><span className="text-[9px] font-black text-blue-900/70 uppercase tracking-widest">{t.chartAnalysis}</span></div><div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-all text-blue-500"><Edit2 size={10} /><span className="text-[8px] font-black uppercase">{t.editNote}</span></div></div>
+                            <p className={`text-[11px] font-black uppercase tracking-tight leading-relaxed whitespace-pre-wrap ${currentImage?.description ? 'text-blue-900/80' : 'text-blue-900/50 italic'}`}>{currentImage?.description || t.annotationPlaceholder}</p>
                           </div>
                         )}
                       </div>
                     </div>
                   </div>
                 ) : (
-                  <label className="w-full py-20 bg-slate-50 border border-dashed border-slate-200 rounded-[3rem] flex flex-col items-center justify-center text-blue-900/50 hover:bg-slate-100 hover:border-blue-300 transition-all cursor-pointer group"><div className="p-4 bg-blue-50 rounded-full mb-3 group-hover:scale-110 transition-transform"><ImageIcon size={48} strokeWidth={1} className="text-blue-500" /></div><span className="text-[11px] font-black uppercase tracking-[0.3em]">點擊或拖拽上傳交易截圖</span><input type="file" multiple accept="image/*" onChange={(e) => handleFiles(e.target.files)} className="hidden" /></label>
+                  <label className="w-full py-20 bg-slate-50 border border-dashed border-slate-200 rounded-[3rem] flex flex-col items-center justify-center text-blue-900/50 hover:bg-slate-100 hover:border-blue-300 transition-all cursor-pointer group"><div className="p-4 bg-blue-50 rounded-full mb-3 group-hover:scale-110 transition-transform"><ImageIcon size={48} strokeWidth={1} className="text-blue-500" /></div><span className="text-[11px] font-black uppercase tracking-[0.3em]">{t.uploadPlaceholder}</span><input type="file" multiple accept="image/*" onChange={(e) => handleFiles(e.target.files)} className="hidden" /></label>
                 )}
               </div>
             </div>
-            <button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black text-[11px] tracking-widest py-4 rounded-2xl shadow-xl shadow-blue-200 transition-all flex items-center justify-center gap-2 uppercase"><Check size={18} strokeWidth={3} />保存這筆交易</button>
+            <button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black text-[11px] tracking-widest py-4 rounded-2xl shadow-xl shadow-blue-200 transition-all flex items-center justify-center gap-2 uppercase"><Check size={18} strokeWidth={3} />{t.saveTrade}</button>
           </form>
         </div>
       </div>
@@ -561,6 +528,7 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
           initialViewport={currentImage.viewport} 
           onCancel={() => setIsViewportEditorOpen(false)}
           onConfirm={(v) => updateImageViewport(activeImageIndex, v)}
+          t={t}
         />
       )}
 
