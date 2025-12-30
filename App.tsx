@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Plus, Calendar, BarChart3, History, Sparkles, Settings as SettingsIcon, Eye, EyeOff, LogOut, ShieldAlert, Shapes, ShieldCheck, Cloud, RefreshCw, CheckCircle2, CloudAlert, AlertTriangle, Globe, Timer } from 'lucide-react';
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
@@ -176,7 +175,13 @@ const App: React.FC = () => {
         setSyncProgress({ percentage, message });
       }, interactive);
       
-      const newSettings = { ...currentSettings, lastSyncedAt: result.updatedAt, cloudUsedSize: result.size, cloudLimitSize: result.limit };
+      const newSettings = { 
+        ...currentSettings, 
+        lastSyncedAt: result.updatedAt, 
+        cloudUsedSize: result.size, 
+        cloudLimitSize: result.limit,
+        cloudTradeCount: result.tradeCount
+      };
       setSettings(newSettings);
       if (dbInstance) await dbInstance.saveSettings(newSettings);
       
@@ -230,7 +235,7 @@ const App: React.FC = () => {
       if (backup && backup.data && backup.data.trades) {
         setPendingRestoreData(backup.data);
         setCloudBackupInfo({ date: backup.modifiedTime, count: backup.data.trades.length, size: backup.size });
-        const newSettings = { ...backup.data.settings, cloudUsedSize: backup.size, cloudLimitSize: backup.limit };
+        const newSettings = { ...backup.data.settings, cloudUsedSize: backup.size, cloudLimitSize: backup.limit, cloudTradeCount: backup.data.trades.length };
         setSettings(newSettings);
         setShowRecovery(true);
       } else {

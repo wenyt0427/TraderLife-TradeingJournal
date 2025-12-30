@@ -86,6 +86,7 @@ export interface UserSettings {
   lastSyncedAt?: string;
   cloudUsedSize?: string;
   cloudLimitSize?: string;
+  cloudTradeCount?: number;
   autoSyncInterval?: number; // seconds, 0 = manual
   language: Language;
 }

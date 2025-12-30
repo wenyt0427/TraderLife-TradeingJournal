@@ -15,7 +15,8 @@ interface TradeCalendarProps {
 }
 
 const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, selectedDate, onDateChange, onSelectDay, onSelectTrade, settings, isPrivacyActive }) => {
-  const [layoutMode, setLayoutMode] = useState<CalendarLayout>('STRIP');
+  // Defaulting to 'GRID' (日曆模式)
+  const [layoutMode, setLayoutMode] = useState<CalendarLayout>('GRID');
   const [activeTagFilter, setActiveTagFilter] = useState<string | null>(null);
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
 
@@ -98,6 +99,12 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
       })
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [trades, currentDate, activeTagFilter]);
+
+  const selectedDayTrades = useMemo(() => {
+    if (!selectedDate) return [];
+    return trades.filter(t => new Date(t.date).toDateString() === selectedDate)
+                 .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+  }, [trades, selectedDate]);
 
   const formatPnlValue = (val: number) => {
     if (isPrivacyActive) return '••••';
@@ -205,6 +212,75 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
     );
   };
 
+  const renderTradeCard = (trade: Trade) => {
+    const date = new Date(trade.date);
+    const isOpen = trade.status === 'OPEN';
+    const isWin = !isOpen && trade.pnl > 0;
+    const isLoss = !isOpen && trade.pnl < 0;
+    const dateString = `${(date.getMonth() + 1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')}`;
+    
+    const primaryTag = trade.tags && trade.tags.length > 0 ? trade.tags[0] : (trade.strategy || 'Manual');
+    const sessionDisplay = trade.session || (trade.tags && trade.tags.length > 1 ? trade.tags[1] : 'Default');
+
+    return (
+      <div 
+        key={trade.id}
+        onClick={() => onSelectTrade?.(trade)}
+        className="relative bg-white border border-slate-100 rounded-[1rem] p-3.5 py-3.5 transition-all cursor-pointer hover:border-current hover:shadow-md active:scale-[0.985] group"
+      >
+        <div className={`absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full transition-all group-hover:w-[4px] ${
+          isOpen ? 'bg-blue-400' :
+          isWin 
+          ? 'bg-emerald-500' 
+          : isLoss 
+          ? 'bg-rose-500' 
+          : 'bg-slate-300'
+        }`}></div>
+        
+        <div className="flex items-center justify-between pl-4">
+          <div className="flex flex-col gap-0.5">
+            <div className="flex items-center gap-2">
+              <span className="text-[15px] font-black text-slate-900 tracking-tight mono uppercase">{trade.symbol}</span>
+              {isOpen ? (
+                <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-600 text-[7px] font-black tracking-widest uppercase">
+                  <AlertTriangle size={8} /> {t.running}
+                </div>
+              ) : (
+                <span className={`px-1.5 py-0.5 rounded-md text-[7px] font-black tracking-widest uppercase ${
+                  isWin 
+                  ? 'bg-emerald-50 text-emerald-600' 
+                  : isLoss 
+                  ? 'bg-rose-50 text-rose-600' 
+                  : 'bg-slate-50 text-blue-900/70'
+                }`}>
+                  {isWin ? t.win.toUpperCase() : isLoss ? t.loss.toUpperCase() : t.flat.toUpperCase()}
+                </span>
+              )}
+            </div>
+            
+            <div className="flex items-center gap-2 text-blue-900/80 text-[10px] font-black">
+              <span className="mono">{dateString}</span>
+              <span className="text-slate-300 text-[8px]">•</span>
+              <span className="truncate max-w-[120px] uppercase">{primaryTag}</span>
+            </div>
+          </div>
+
+          <div className="flex flex-col items-end gap-0.5">
+            <div className={`text-[17px] font-black mono tracking-tight leading-none ${
+              isOpen ? 'text-blue-400' :
+              isWin ? 'text-emerald-600' : isLoss ? 'text-rose-600' : 'text-blue-900/60'
+            }`}>
+              {isOpen ? '--' : isPrivacyActive ? '••••' : (trade.pnl > 0 ? '+' : '') + trade.pnl.toLocaleString(undefined, { maximumFractionDigits: 0 })}
+            </div>
+            <div className="text-slate-700 text-[9px] font-black uppercase tracking-tight">
+              {sessionDisplay}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   const renderStripView = () => {
     return (
       <div className="space-y-3">
@@ -249,76 +325,29 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
           </div>
         ) : (
           <div className="space-y-2">
-            {filteredStripTrades.map((trade) => {
-              const date = new Date(trade.date);
-              const isOpen = trade.status === 'OPEN';
-              const isWin = !isOpen && trade.pnl > 0;
-              const isLoss = !isOpen && trade.pnl < 0;
-              const dateString = `${(date.getMonth() + 1).toString().padStart(2, '0')}-${date.getDate().toString().padStart(2, '0')}`;
-              
-              const primaryTag = trade.tags && trade.tags.length > 0 ? trade.tags[0] : (trade.strategy || 'Manual');
-              const sessionDisplay = trade.session || (trade.tags && trade.tags.length > 1 ? trade.tags[1] : 'Default');
-
-              return (
-                <div 
-                  key={trade.id}
-                  onClick={() => onSelectTrade?.(trade)}
-                  className="relative bg-white border border-slate-100 rounded-[1rem] p-3.5 py-3.5 transition-all cursor-pointer hover:border-current hover:shadow-md active:scale-[0.985] group"
-                >
-                  <div className={`absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full transition-all group-hover:w-[4px] ${
-                    isOpen ? 'bg-blue-400' :
-                    isWin 
-                    ? 'bg-emerald-500' 
-                    : isLoss 
-                    ? 'bg-rose-500' 
-                    : 'bg-slate-300'
-                  }`}></div>
-                  
-                  <div className="flex items-center justify-between pl-4">
-                    <div className="flex flex-col gap-0.5">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[15px] font-black text-slate-900 tracking-tight mono uppercase">{trade.symbol}</span>
-                        {isOpen ? (
-                          <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-600 text-[7px] font-black tracking-widest uppercase">
-                            <AlertTriangle size={8} /> {t.running}
-                          </div>
-                        ) : (
-                          <span className={`px-1.5 py-0.5 rounded-md text-[7px] font-black tracking-widest uppercase ${
-                            isWin 
-                            ? 'bg-emerald-50 text-emerald-600' 
-                            : isLoss 
-                            ? 'bg-rose-50 text-rose-600' 
-                            : 'bg-slate-50 text-blue-900/70'
-                          }`}>
-                            {isWin ? t.win.toUpperCase() : isLoss ? t.loss.toUpperCase() : t.flat.toUpperCase()}
-                          </span>
-                        )}
-                      </div>
-                      
-                      <div className="flex items-center gap-2 text-blue-900/80 text-[10px] font-black">
-                        <span className="mono">{dateString}</span>
-                        <span className="text-slate-300 text-[8px]">•</span>
-                        <span className="truncate max-w-[120px] uppercase">{primaryTag}</span>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col items-end gap-0.5">
-                      <div className={`text-[17px] font-black mono tracking-tight leading-none ${
-                        isOpen ? 'text-blue-400' :
-                        isWin ? 'text-emerald-600' : isLoss ? 'text-rose-600' : 'text-blue-900/60'
-                      }`}>
-                        {isOpen ? '--' : isPrivacyActive ? '••••' : (trade.pnl > 0 ? '+' : '') + trade.pnl.toLocaleString(undefined, { maximumFractionDigits: 0 })}
-                      </div>
-                      <div className="text-slate-700 text-[9px] font-black uppercase tracking-tight">
-                        {sessionDisplay}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
+            {filteredStripTrades.map(renderTradeCard)}
           </div>
         )}
+      </div>
+    );
+  };
+
+  const renderSelectedDayTrades = () => {
+    if (!selectedDate || selectedDayTrades.length === 0) return null;
+    return (
+      <div className="mt-6 pt-6 border-t border-slate-100 space-y-3 animate-in fade-in slide-in-from-top-2 duration-300">
+        <div className="flex items-center justify-between px-1">
+          <div className="flex items-center gap-2">
+            <div className="w-1.5 h-4 bg-blue-600 rounded-full"></div>
+            <h3 className="text-[10px] font-black text-slate-900 uppercase tracking-widest">
+              {new Date(selectedDate).toLocaleDateString(lang, { month: 'short', day: 'numeric' })} {t.journal}
+            </h3>
+          </div>
+          <span className="text-[8px] font-black text-blue-900/50 uppercase tracking-widest">{selectedDayTrades.length} Trades</span>
+        </div>
+        <div className="space-y-2">
+          {selectedDayTrades.map(renderTradeCard)}
+        </div>
       </div>
     );
   };
@@ -372,7 +401,12 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
       </div>
 
       <div className="transition-all duration-500">
-        {layoutMode === 'GRID' ? renderGridView() : renderStripView()}
+        {layoutMode === 'GRID' ? (
+          <>
+            {renderGridView()}
+            {renderSelectedDayTrades()}
+          </>
+        ) : renderStripView()}
       </div>
     </div>
   );

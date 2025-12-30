@@ -1,4 +1,3 @@
-
 import { Language } from './types';
 
 export const translations: Record<Language, any> = {
@@ -18,6 +17,7 @@ export const translations: Record<Language, any> = {
     autoSyncIn: '自動同步將在 {s} 秒後開始',
     used: '目前使用容量',
     remaining: '目前剩餘容量',
+    tradeCountLabel: '交易筆數',
     pnl: '損益',
     login: '進入系統',
     register: '註冊',
@@ -204,6 +204,7 @@ export const translations: Record<Language, any> = {
     autoSyncIn: 'Auto sync starts in {s}s',
     used: 'Used Capacity',
     remaining: 'Remaining Capacity',
+    tradeCountLabel: 'Trade Count',
     pnl: 'P&L',
     login: 'Login',
     register: 'Sign Up',
@@ -390,6 +391,7 @@ export const translations: Record<Language, any> = {
     autoSyncIn: 'Sinkronisasi otomatis dalam {s}d',
     used: 'Terpakai',
     remaining: 'Tersisa',
+    tradeCountLabel: 'Jumlah Transaksi',
     pnl: 'L/R',
     login: 'Masuk',
     register: 'Daftar',

@@ -201,6 +201,10 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                 <span className={`text-[9px] font-black uppercase tracking-widest ${syncStatus === 'UNAUTHORIZED' ? 'text-rose-400' : 'text-slate-500'}`}>{t.used} / {t.remaining}</span>
                 <span className={`text-[10px] font-black mono ${syncStatus === 'UNAUTHORIZED' ? 'text-rose-600' : 'text-blue-600'}`}>{formatSize(settings.cloudUsedSize)} / {formatSize(settings.cloudLimitSize)}</span>
               </div>
+              <div className="flex items-center justify-between">
+                <span className={`text-[9px] font-black uppercase tracking-widest ${syncStatus === 'UNAUTHORIZED' ? 'text-rose-400' : 'text-slate-500'}`}>{t.tradeCountLabel}</span>
+                <span className={`text-[10px] font-black mono ${syncStatus === 'UNAUTHORIZED' ? 'text-rose-600' : 'text-blue-600'}`}>{settings.cloudTradeCount || 0}</span>
+              </div>
             </div>
 
             <div className="flex flex-col gap-3">

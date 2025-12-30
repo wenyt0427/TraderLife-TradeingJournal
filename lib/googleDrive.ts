@@ -83,7 +83,7 @@ export const syncTradesToDrive = async (
   settings: UserSettings,
   onProgress: (percentage: number, message: string) => void,
   interactive: boolean = true
-): Promise<{ updatedAt: string, size: string, limit: string }> => {
+): Promise<{ updatedAt: string, size: string, limit: string, tradeCount: number }> => {
   try {
     onProgress(10, "啟動 Google 同步服務...");
     await getAccessToken((msg) => onProgress(20, msg), interactive);
@@ -161,7 +161,8 @@ export const syncTradesToDrive = async (
     return { 
       updatedAt: new Date().toISOString(), 
       size: uploadData.size || '0',
-      limit: remaining
+      limit: remaining,
+      tradeCount: trades.length
     };
   } catch (e) {
     if (e instanceof Error && e.message === "No existing token for background sync") {
