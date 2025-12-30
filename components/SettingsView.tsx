@@ -28,8 +28,9 @@ const formatSize = (bytesStr?: string) => {
   const bytes = parseInt(bytesStr);
   if (isNaN(bytes)) return '未知';
   if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}kb`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)}mb`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)}G`;
 };
 
 const SettingsView: React.FC<SettingsViewProps> = ({ 
@@ -46,7 +47,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
   onDeleteAllData,
   isRecovering = false
 }) => {
-  const [isMainGroupExpanded, setIsMainGroupExpanded] = useState(true);
+  const [isMainGroupExpanded, setIsMainGroupExpanded] = useState(false);
   const [isAccountInfoExpanded, setIsAccountInfoExpanded] = useState(false);
   const [isCloudExpanded, setIsCloudExpanded] = useState(syncStatus === 'UNAUTHORIZED');
   const [expandedSection, setExpandedSection] = useState<string | null>(null);
@@ -172,8 +173,8 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                 <span className={`text-[10px] font-black mono ${syncStatus === 'UNAUTHORIZED' ? 'text-rose-600' : 'text-slate-900'}`}>{settings.lastSyncedAt ? new Date(settings.lastSyncedAt).toLocaleString() : '從未同步'}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className={`text-[9px] font-black uppercase tracking-widest ${syncStatus === 'UNAUTHORIZED' ? 'text-rose-400' : 'text-slate-500'}`}>目前使用容量</span>
-                <span className={`text-[10px] font-black mono ${syncStatus === 'UNAUTHORIZED' ? 'text-rose-600' : 'text-blue-600'}`}>{formatSize(settings.cloudUsedSize)}</span>
+                <span className={`text-[9px] font-black uppercase tracking-widest ${syncStatus === 'UNAUTHORIZED' ? 'text-rose-400' : 'text-slate-500'}`}>目前使用容量 / 目前剩餘容量</span>
+                <span className={`text-[10px] font-black mono ${syncStatus === 'UNAUTHORIZED' ? 'text-rose-600' : 'text-blue-600'}`}>{formatSize(settings.cloudUsedSize)} / {formatSize(settings.cloudLimitSize)}</span>
               </div>
             </div>
 

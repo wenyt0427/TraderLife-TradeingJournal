@@ -1,4 +1,3 @@
-
 export type TradeSide = 'LONG' | 'SHORT';
 export type AppMode = 'JOURNAL' | 'BACKTEST';
 export type TradeStatus = 'OPEN' | 'CLOSED';
@@ -85,6 +84,7 @@ export interface UserSettings {
   defaultTimePrecision: TimePrecisionMode;
   lastSyncedAt?: string;
   cloudUsedSize?: string;
+  cloudLimitSize?: string;
   autoSyncInterval?: number; // seconds, 0 = manual
 }
 

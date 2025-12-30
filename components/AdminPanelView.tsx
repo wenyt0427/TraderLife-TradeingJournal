@@ -24,7 +24,9 @@ import {
   ShieldCheck,
   AlertCircle,
   X,
-  Check
+  Check,
+  Calendar,
+  Shield
 } from 'lucide-react';
 import { UserProfile, DiscountCode, AccountStatus, UserRole } from '../types';
 
@@ -45,7 +47,6 @@ const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onBack, currentUserRole
   const [customDays, setCustomDays] = useState('30');
   const [isAddingCode, setIsAddingCode] = useState(false);
 
-  // 刪除確認彈窗狀態
   const [confirmDelete, setConfirmDelete] = useState<{
     type: 'USER' | 'CODE';
     id: string;
@@ -104,6 +105,24 @@ const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onBack, currentUserRole
     }
   };
 
+  const updateUserRole = async (uid: string, role: UserRole) => {
+    if (!uid || !isSuperAdmin) return;
+    try {
+      await updateDoc(doc(db, "users", uid), { role });
+    } catch (e) {
+      alert("變更角色失敗：" + e);
+    }
+  };
+
+  const updateUserExpiry = async (uid: string, date: string | null) => {
+    if (!uid || !isSuperAdmin) return;
+    try {
+      await updateDoc(doc(db, "users", uid), { expiryDate: date });
+    } catch (e) {
+      alert("變更期限失敗：" + e);
+    }
+  };
+
   const createCode = async () => {
     if (!newCode.trim()) return;
     const duration = isInfinite ? 'INFINITE' : customDays;
@@ -158,29 +177,85 @@ const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onBack, currentUserRole
               const isSelf = user.uid === currentUid;
               return (
                 <div key={user.uid} className={`bg-white border rounded-[1.5rem] p-5 shadow-sm ${user.status === 'PENDING' ? 'border-amber-200 ring-2 ring-amber-50' : 'border-slate-100'}`}>
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className={`p-2 rounded-full shrink-0 ${user.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-500' : 'bg-amber-50 text-amber-500'}`}>
-                        {user.role === 'SUPER_ADMIN' ? <ShieldCheck size={18} /> : <Users size={18} />}
+                  <div className="flex flex-col gap-4">
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className={`p-2 rounded-full shrink-0 ${user.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-500' : 'bg-amber-50 text-amber-500'}`}>
+                          {user.role === 'SUPER_ADMIN' ? <ShieldCheck size={18} /> : <Users size={18} />}
+                        </div>
+                        <div className="min-w-0">
+                          <h4 className="text-xs font-black text-slate-900 mono truncate">
+                            {user.email} {isSelf && <span className="text-[8px] bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded ml-1">YOU</span>}
+                          </h4>
+                          <span className="text-[8px] font-black uppercase text-slate-400 block">{user.role} • {user.status}</span>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <h4 className="text-xs font-black text-slate-900 mono truncate">
-                          {user.email} {isSelf && <span className="text-[8px] bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded ml-1">YOU</span>}
-                        </h4>
-                        <span className="text-[8px] font-black uppercase text-slate-400 block">{user.role} • {user.status}</span>
-                      </div>
+                      
+                      {!isSelf && (
+                        <div className="flex gap-2 shrink-0">
+                          {user.status === 'PENDING' && <button onClick={() => updateUserStatus(user.uid, 'ACTIVE')} className="px-3 py-1.5 bg-emerald-500 text-white rounded-lg text-[10px] font-black uppercase">核准</button>}
+                          {user.status === 'ACTIVE' && <button onClick={() => updateUserStatus(user.uid, 'BLOCKED')} className="px-3 py-1.5 bg-rose-50 text-rose-500 rounded-lg text-[10px] font-black uppercase">禁用</button>}
+                          {user.status === 'BLOCKED' && <button onClick={() => updateUserStatus(user.uid, 'ACTIVE')} className="px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg text-[10px] font-black uppercase">解鎖</button>}
+                          {isSuperAdmin && (
+                            <button onClick={() => setConfirmDelete({ type: 'USER', id: user.uid, label: user.email })} className="p-2 bg-rose-500 text-white rounded-lg hover:bg-rose-600 transition-colors shadow-sm">
+                              <UserX size={16} />
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
-                    
-                    {!isSelf && (
-                      <div className="flex gap-2 shrink-0">
-                        {user.status === 'PENDING' && <button onClick={() => updateUserStatus(user.uid, 'ACTIVE')} className="px-3 py-1.5 bg-emerald-500 text-white rounded-lg text-[10px] font-black uppercase">核准</button>}
-                        {user.status === 'ACTIVE' && <button onClick={() => updateUserStatus(user.uid, 'BLOCKED')} className="px-3 py-1.5 bg-rose-50 text-rose-500 rounded-lg text-[10px] font-black uppercase">禁用</button>}
-                        {user.status === 'BLOCKED' && <button onClick={() => updateUserStatus(user.uid, 'ACTIVE')} className="px-3 py-1.5 bg-blue-50 text-blue-600 rounded-lg text-[10px] font-black uppercase">解鎖</button>}
-                        {isSuperAdmin && (
-                          <button onClick={() => setConfirmDelete({ type: 'USER', id: user.uid, label: user.email })} className="p-2 bg-rose-500 text-white rounded-lg hover:bg-rose-600 transition-colors shadow-sm">
-                            <UserX size={16} />
-                          </button>
-                        )}
+
+                    {/* 超級管理員專用編輯區 */}
+                    {isSuperAdmin && !isSelf && (
+                      <div className="pt-4 border-t border-slate-50 space-y-4">
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-4">
+                          <div className="flex-1 space-y-1.5">
+                            <label className="flex items-center gap-1.5 text-[8px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                              <Shield size={10} /> 變更權限角色
+                            </label>
+                            <div className="flex bg-slate-100 p-1 rounded-xl">
+                              <button 
+                                onClick={() => updateUserRole(user.uid, 'USER')} 
+                                className={`flex-1 py-1.5 rounded-lg text-[9px] font-black uppercase transition-all ${user.role === 'USER' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
+                              >
+                                User
+                              </button>
+                              <button 
+                                onClick={() => updateUserRole(user.uid, 'ADMIN')} 
+                                className={`flex-1 py-1.5 rounded-lg text-[9px] font-black uppercase transition-all ${user.role === 'ADMIN' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
+                              >
+                                Admin
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="flex-1 space-y-1.5">
+                            <label className="flex items-center gap-1.5 text-[8px] font-black text-slate-400 uppercase tracking-widest ml-1">
+                              <Calendar size={10} /> 調整到期日期
+                            </label>
+                            <div className="flex gap-2">
+                              <input 
+                                type="date" 
+                                value={user.expiryDate ? user.expiryDate.split('T')[0] : ''} 
+                                onChange={(e) => updateUserExpiry(user.uid, e.target.value ? new Date(e.target.value).toISOString() : null)}
+                                className={`flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[10px] font-black focus:outline-none mono ${!user.expiryDate ? 'opacity-40' : ''}`}
+                              />
+                              <button 
+                                onClick={() => updateUserExpiry(user.uid, null)}
+                                className={`p-2 rounded-xl border transition-all ${!user.expiryDate ? 'bg-amber-500 border-amber-500 text-white shadow-md' : 'bg-white border-slate-200 text-slate-400 hover:border-amber-200 hover:text-amber-500'}`}
+                                title="設為永久"
+                              >
+                                <Infinity size={14} />
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center justify-between px-1">
+                          <span className="text-[7px] font-bold text-slate-300 uppercase tracking-tighter">UID: {user.uid}</span>
+                          <span className="text-[7px] font-black text-blue-400 uppercase tracking-widest">
+                            {user.expiryDate ? `Expires: ${new Date(user.expiryDate).toLocaleDateString()}` : 'Lifetime Access'}
+                          </span>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -260,7 +335,6 @@ const AdminPanelView: React.FC<AdminPanelViewProps> = ({ onBack, currentUserRole
         </div>
       )}
 
-      {/* 自定義確認刪除彈窗 */}
       {confirmDelete && (
         <div className="fixed inset-0 z-[2000] flex items-center justify-center p-6 bg-slate-950/40 backdrop-blur-md animate-in fade-in duration-300">
           <div className="w-full max-w-sm bg-white rounded-[2.5rem] p-8 text-center shadow-2xl border border-slate-100 animate-in zoom-in duration-300">

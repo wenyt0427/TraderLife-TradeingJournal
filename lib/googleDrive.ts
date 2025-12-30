@@ -1,4 +1,3 @@
-
 import { Trade, UserSettings } from '../types';
 
 // 請填入您的 Google Cloud 憑證
@@ -84,7 +83,7 @@ export const syncTradesToDrive = async (
   settings: UserSettings,
   onProgress: (percentage: number, message: string) => void,
   interactive: boolean = true
-): Promise<{ updatedAt: string, size: string }> => {
+): Promise<{ updatedAt: string, size: string, limit: string }> => {
   try {
     onProgress(10, "啟動 Google 同步服務...");
     await getAccessToken((msg) => onProgress(20, msg), interactive);
@@ -148,10 +147,21 @@ export const syncTradesToDrive = async (
     }
     
     const uploadData = await uploadResponse.json();
+
+    // Fetch storage quota
+    onProgress(95, "獲取存儲配額...");
+    const aboutResponse = await (window as any).gapi.client.drive.about.get({
+      fields: 'storageQuota'
+    });
+    const quota = aboutResponse.result.storageQuota;
+    // Calculate remaining (limit - usage)
+    const remaining = (parseInt(quota.limit) - parseInt(quota.usage)).toString();
+
     onProgress(100, "同步完成！");
     return { 
       updatedAt: new Date().toISOString(), 
-      size: uploadData.size || '0'
+      size: uploadData.size || '0',
+      limit: remaining
     };
   } catch (e) {
     if (e instanceof Error && e.message === "No existing token for background sync") {
@@ -164,7 +174,7 @@ export const syncTradesToDrive = async (
 export const fetchBackupFromDrive = async (
   onProgress: (percentage: number, message: string) => void,
   interactive: boolean = true
-): Promise<{ data: { trades: Trade[], settings: UserSettings }, size: string, modifiedTime: string } | null> => {
+): Promise<{ data: { trades: Trade[], settings: UserSettings }, size: string, modifiedTime: string, limit: string } | null> => {
   onProgress(20, "連線至 Google Drive...");
   await getAccessToken((msg) => onProgress(30, msg), interactive);
   
@@ -190,7 +200,15 @@ export const fetchBackupFromDrive = async (
     fileId: fileId,
     alt: 'media',
   });
+
+  // Fetch storage quota
+  onProgress(95, "獲取存儲配額...");
+  const aboutResponse = await (window as any).gapi.client.drive.about.get({
+    fields: 'storageQuota'
+  });
+  const quota = aboutResponse.result.storageQuota;
+  const remaining = (parseInt(quota.limit) - parseInt(quota.usage)).toString();
   
   onProgress(100, "數據讀取完成！");
-  return { data: fileResponse.result, size, modifiedTime };
+  return { data: fileResponse.result, size, modifiedTime, limit: remaining };
 };

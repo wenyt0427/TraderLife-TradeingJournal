@@ -32,8 +32,9 @@ const formatSize = (bytesStr?: string) => {
   const bytes = parseInt(bytesStr);
   if (isNaN(bytes)) return '';
   if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}kb`;
+  if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)}mb`;
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)}G`;
 };
 
 const App: React.FC = () => {
@@ -59,7 +60,7 @@ const App: React.FC = () => {
   const [pendingRestoreData, setPendingRestoreData] = useState<{ trades: Trade[], settings: UserSettings } | null>(null);
 
   const [settings, setSettings] = useState<UserSettings>({
-    frequentSymbols: ['BTCUSDT', 'XAUUSD', 'ETHUSDT', 'EURUSD'],
+    frequentSymbols: ['XAUUSD', 'EURUSD', 'GBPUSD', 'NQ', 'ES', 'YM'],
     frequentRrRatios: [1, 2, 2.5, 3, 4],
     frequentTags: ['Engulfing', 'Breakout', 'Fakeout', 'TrendFollowing', 'Gxt Model', 'CRT'],
     frequentSessions: ['亞盤', '歐盤', '美盤'],
@@ -116,7 +117,7 @@ const App: React.FC = () => {
         setSyncProgress({ percentage, message });
       }, interactive);
       
-      const newSettings = { ...currentSettings, lastSyncedAt: result.updatedAt, cloudUsedSize: result.size };
+      const newSettings = { ...currentSettings, lastSyncedAt: result.updatedAt, cloudUsedSize: result.size, cloudLimitSize: result.limit };
       setSettings(newSettings);
       if (dbInstance) await dbInstance.saveSettings(newSettings);
       
@@ -134,28 +135,33 @@ const App: React.FC = () => {
     }
   };
 
-  // Time-based Sync Loop
+  // Improved stable Sync Loop
   useEffect(() => {
-    if (!isInitialized || !currentUser || !settings.autoSyncInterval || syncStatus === 'SYNCING') {
-      if (!settings.autoSyncInterval) setCountdown(null);
+    if (!isInitialized || !currentUser || !settings.autoSyncInterval) {
+      setCountdown(null);
       return;
     }
 
     if (syncStatus === 'IDLE') {
-      setCountdown(settings.autoSyncInterval);
+      if (countdown === null) {
+        setCountdown(settings.autoSyncInterval);
+      }
+
       const timer = setInterval(() => {
         setCountdown(prev => {
-          if (prev === null || prev <= 0) return 0;
-          if (prev === 1) {
+          if (prev === null) return settings.autoSyncInterval;
+          if (prev <= 1) {
             syncToCloud(trades, settings, false);
-            return 0;
+            return settings.autoSyncInterval;
           }
           return prev - 1;
         });
       }, 1000);
       return () => clearInterval(timer);
+    } else {
+      setCountdown(null);
     }
-  }, [isInitialized, currentUser, settings.autoSyncInterval, syncStatus, trades, settings]);
+  }, [isInitialized, currentUser, settings.autoSyncInterval, syncStatus]);
 
   const handleRestoreFromCloud = async (interactive: boolean = true) => {
     if (!currentUser || !dbInstance) return;
@@ -174,6 +180,8 @@ const App: React.FC = () => {
           count: backup.data.trades.length,
           size: backup.size
         });
+        const newSettings = { ...backup.data.settings, cloudUsedSize: backup.size, cloudLimitSize: backup.limit };
+        setSettings(newSettings);
         setShowRecovery(true);
       } else {
         if (interactive) alert("雲端查無備份檔案。");
@@ -197,10 +205,9 @@ const App: React.FC = () => {
     try {
       await dbInstance.clearAllData();
       await dbInstance.bulkAddTrades(pendingRestoreData.trades);
-      await dbInstance.saveSettings(pendingRestoreData.settings);
+      await dbInstance.saveSettings(settings);
       
       setTrades(pendingRestoreData.trades);
-      setSettings(pendingRestoreData.settings);
       setPendingRestoreData(null);
       setShowRecovery(false);
       setIsInitialized(true);
@@ -359,19 +366,26 @@ const App: React.FC = () => {
           </div>
           <div className="flex items-center gap-1 sm:gap-2">
             <div 
-              onClick={() => syncToCloud(trades, settings, false)}
-              className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl transition-all cursor-pointer ${syncStatus === 'SYNCING' ? 'bg-blue-50 text-blue-500' : syncStatus === 'SUCCESS' ? 'bg-emerald-50 text-emerald-500' : syncStatus === 'UNAUTHORIZED' ? 'bg-rose-600 text-white shadow-lg ring-4 ring-rose-500/20 animate-pulse' : 'bg-slate-50 text-slate-400 hover:bg-slate-100'}`}
+              onClick={() => syncToCloud(trades, settings, true)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl transition-all cursor-pointer border ${syncStatus === 'SYNCING' ? 'bg-blue-50 text-blue-500 border-blue-100' : syncStatus === 'SUCCESS' ? 'bg-emerald-50 text-emerald-500 border-emerald-100' : syncStatus === 'UNAUTHORIZED' ? 'bg-rose-600 text-white shadow-lg border-rose-500 ring-4 ring-rose-500/20 animate-pulse' : 'bg-white border-slate-100 text-slate-400 hover:bg-slate-50'}`}
             >
-              {syncStatus === 'SYNCING' ? <RefreshCw size={14} className="animate-spin" /> : syncStatus === 'SUCCESS' ? <CheckCircle2 size={14} /> : syncStatus === 'UNAUTHORIZED' ? <CloudAlert size={14} /> : <Cloud size={14} />}
-              {countdown !== null && syncStatus === 'IDLE' && countdown > 0 && (
-                <span className="text-[9px] font-black mono text-blue-500/70 ml-0.5">{countdown}s</span>
-              )}
-              <div className="flex flex-col items-start leading-none">
-                <span className={`hidden md:inline text-[7px] font-black uppercase tracking-widest ${syncStatus === 'UNAUTHORIZED' ? 'text-white' : ''}`}>
-                  {syncStatus === 'UNAUTHORIZED' ? '需重新授權' : 'Personal Drive Safe'}
+              <div className="relative">
+                {syncStatus === 'SYNCING' ? <RefreshCw size={14} className="animate-spin" /> : syncStatus === 'SUCCESS' ? <CheckCircle2 size={14} /> : syncStatus === 'UNAUTHORIZED' ? <CloudAlert size={14} /> : <Cloud size={14} />}
+                {countdown !== null && syncStatus === 'IDLE' && (
+                  <div className="absolute -top-3 -right-3 w-5 h-5 bg-blue-600 text-white rounded-full flex items-center justify-center text-[8px] font-black shadow-lg border-2 border-white animate-in zoom-in duration-300">
+                    {countdown}
+                  </div>
+                )}
+              </div>
+              
+              <div className="flex flex-col items-start leading-none ml-1">
+                <span className={`hidden md:inline text-[7px] font-black uppercase tracking-widest ${syncStatus === 'UNAUTHORIZED' ? 'text-white' : 'text-slate-900'}`}>
+                  {syncStatus === 'SYNCING' ? 'Syncing...' : syncStatus === 'UNAUTHORIZED' ? 'Re-Auth Required' : 'Google Drive Sync'}
                 </span>
-                {settings.cloudUsedSize && syncStatus !== 'UNAUTHORIZED' && <span className="hidden md:inline text-[6px] font-bold text-slate-400 mono">{formatSize(settings.cloudUsedSize)}</span>}
-                {syncStatus === 'UNAUTHORIZED' && <span className="hidden md:inline text-[6px] font-black text-rose-100 uppercase mt-0.5">授權已失效</span>}
+                {countdown !== null && syncStatus === 'IDLE' && (
+                  <span className="text-[6px] font-black text-blue-500/70 uppercase tracking-tighter animate-pulse">Auto sync in {countdown}s</span>
+                )}
+                {settings.cloudUsedSize && syncStatus === 'IDLE' && <span className="hidden md:inline text-[6px] font-bold text-slate-400 mono">{formatSize(settings.cloudUsedSize)}{settings.cloudLimitSize ? ` / ${formatSize(settings.cloudLimitSize)}` : ''}</span>}
               </div>
             </div>
             
@@ -418,8 +432,8 @@ const App: React.FC = () => {
               syncStatus={syncStatus}
               syncProgress={syncProgress}
               onAuthorize={handleAuthorize}
-              onManualSync={() => syncToCloud(trades, settings, false)}
-              onRestoreBackup={() => handleRestoreFromCloud(false)}
+              onManualSync={() => syncToCloud(trades, settings, true)}
+              onRestoreBackup={() => handleRestoreFromCloud(true)}
               onDeleteAllData={handleDeleteAllData}
               isRecovering={isRecovering}
             />}
