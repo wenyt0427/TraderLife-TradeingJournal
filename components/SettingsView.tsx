@@ -1,4 +1,3 @@
-
 import React, { useState } from 'react';
 import { UserSettings, UserProfile, SyncStatus, SyncProgress } from '../types';
 import { Plus, X, Box, Target, ChevronDown, Eye, EyeOff, Clock, Calendar as CalendarIcon, Tag as TagIcon, MapPin, PenTool, Settings as SettingsIcon, AlertCircle, Trash2, ShieldCheck, User, Calendar, Cloud, RefreshCw, CheckCircle2, AlertTriangle, CloudDownload, CloudAlert, Key } from 'lucide-react';
@@ -49,7 +48,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 }) => {
   const [isMainGroupExpanded, setIsMainGroupExpanded] = useState(true);
   const [isAccountInfoExpanded, setIsAccountInfoExpanded] = useState(false);
-  const [isCloudExpanded, setIsCloudExpanded] = useState(false);
+  const [isCloudExpanded, setIsCloudExpanded] = useState(syncStatus === 'UNAUTHORIZED');
   const [expandedSection, setExpandedSection] = useState<string | null>(null);
   
   const [newSymbol, setNewSymbol] = useState('');
@@ -118,32 +117,36 @@ const SettingsView: React.FC<SettingsViewProps> = ({
   return (
     <div className="space-y-4 pb-24">
       {/* 雲端備份區塊 */}
-      <div className="glass-card rounded-[1.5rem] shadow-sm border border-slate-100 overflow-hidden">
-        <button onClick={() => setIsCloudExpanded(!isCloudExpanded)} className="w-full flex items-center justify-between p-5 hover:bg-slate-50/50 transition-colors">
+      <div className={`glass-card rounded-[1.5rem] shadow-sm border transition-all duration-500 overflow-hidden ${syncStatus === 'UNAUTHORIZED' ? 'border-rose-300 ring-4 ring-rose-500/10' : 'border-slate-100'}`}>
+        <button onClick={() => setIsCloudExpanded(!isCloudExpanded)} className={`w-full flex items-center justify-between p-5 hover:bg-slate-50/50 transition-colors ${syncStatus === 'UNAUTHORIZED' ? 'bg-rose-50/30' : ''}`}>
           <div className="flex items-center gap-4">
-            <div className={`p-2.5 rounded-2xl shadow-lg transition-all ${isSyncing ? 'bg-blue-600 text-white animate-pulse' : syncStatus === 'SUCCESS' ? 'bg-emerald-500 text-white' : syncStatus === 'UNAUTHORIZED' ? 'bg-rose-500 text-white' : 'bg-slate-900 text-white'}`}>
+            <div className={`p-2.5 rounded-2xl shadow-lg transition-all ${isSyncing ? 'bg-blue-600 text-white animate-pulse' : syncStatus === 'SUCCESS' ? 'bg-emerald-500 text-white' : syncStatus === 'UNAUTHORIZED' ? 'bg-rose-600 text-white ring-4 ring-rose-500/30 animate-bounce' : 'bg-slate-900 text-white'}`}>
               {isRecovering ? <CloudDownload size={20} /> : isSyncing ? <RefreshCw size={20} className="animate-spin" /> : syncStatus === 'UNAUTHORIZED' ? <CloudAlert size={20} /> : <Cloud size={20} />}
             </div>
             <div className="text-left">
-              <h2 className="text-base font-black text-slate-900 tracking-tight">雲端備份與同步</h2>
-              <p className="text-[9px] font-black text-blue-900/70 uppercase tracking-widest">
-                {syncStatus === 'UNAUTHORIZED' ? '授權已過期' : isRecovering ? '正在拉取雲端備份...' : isSyncing ? '正在傳輸數據...' : syncStatus === 'SUCCESS' ? '備份已更新' : 'Google Drive 個人庫備份'}
+              <h2 className={`text-base font-black tracking-tight ${syncStatus === 'UNAUTHORIZED' ? 'text-rose-600' : 'text-slate-900'}`}>雲端備份與同步</h2>
+              <p className={`text-[9px] font-black uppercase tracking-widest ${syncStatus === 'UNAUTHORIZED' ? 'text-rose-500 animate-pulse' : 'text-blue-900/70'}`}>
+                {syncStatus === 'UNAUTHORIZED' ? '⚠️ 需要重新授權 Google 帳號' : isRecovering ? '正在拉取雲端備份...' : isSyncing ? '正在傳輸數據...' : syncStatus === 'SUCCESS' ? '備份已更新' : 'Google Drive 個人庫備份'}
               </p>
             </div>
           </div>
-          <ChevronDown size={20} className={`text-blue-900/50 transition-transform duration-300 ${isCloudExpanded ? 'rotate-180' : ''}`} />
+          <ChevronDown size={20} className={`${syncStatus === 'UNAUTHORIZED' ? 'text-rose-400' : 'text-blue-900/50'} transition-transform duration-300 ${isCloudExpanded ? 'rotate-180' : ''}`} />
         </button>
 
         <div className={`transition-all duration-300 ${isCloudExpanded ? 'max-h-[1000px] opacity-100 p-5 pt-0' : 'max-h-0 opacity-0'}`}>
-          <div className="h-px bg-slate-50 mb-5 w-full"></div>
+          <div className={`h-px mb-5 w-full ${syncStatus === 'UNAUTHORIZED' ? 'bg-rose-100' : 'bg-slate-50'}`}></div>
           
           <div className="space-y-4">
             {syncStatus === 'UNAUTHORIZED' && (
-              <div className="p-4 bg-rose-50 border border-rose-100 rounded-2xl flex items-start gap-3">
-                <AlertTriangle size={16} className="text-rose-500 mt-0.5 shrink-0" />
+              <div className="p-5 bg-rose-600 border border-rose-500 rounded-[2rem] flex flex-col items-center text-center gap-4 shadow-xl shadow-rose-200 animate-in zoom-in duration-300">
+                <div className="w-14 h-14 bg-white/20 rounded-full flex items-center justify-center text-white">
+                  <AlertTriangle size={32} strokeWidth={2.5} className="animate-pulse" />
+                </div>
                 <div className="space-y-1">
-                  <span className="text-[10px] font-black text-rose-600 uppercase tracking-widest block">授權過期</span>
-                  <p className="text-[9px] text-rose-500 font-bold leading-relaxed uppercase">您的 Google Drive 授權已失效，背景同步與手動功能已鎖定。請先點擊「Google 帳號授權」按鈕。</p>
+                  <span className="text-xs font-black text-white uppercase tracking-widest block">Google 授權已失效</span>
+                  <p className="text-[10px] text-rose-100 font-bold leading-relaxed uppercase">
+                    背景同步與雲端還原功能目前無法運作。<br/>請立即點擊下方按鈕重新登入 Google 帳號以保護您的交易數據。
+                  </p>
                 </div>
               </div>
             )}
@@ -163,14 +166,14 @@ const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             )}
 
-            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 space-y-3">
+            <div className={`p-4 rounded-2xl border space-y-3 ${syncStatus === 'UNAUTHORIZED' ? 'bg-rose-50/50 border-rose-100' : 'bg-slate-50 border-slate-100'}`}>
               <div className="flex items-center justify-between">
-                <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest">最後同步時間</span>
-                <span className="text-[10px] font-black text-slate-900 mono">{settings.lastSyncedAt ? new Date(settings.lastSyncedAt).toLocaleString() : '從未同步'}</span>
+                <span className={`text-[9px] font-black uppercase tracking-widest ${syncStatus === 'UNAUTHORIZED' ? 'text-rose-400' : 'text-slate-500'}`}>最後同步時間</span>
+                <span className={`text-[10px] font-black mono ${syncStatus === 'UNAUTHORIZED' ? 'text-rose-600' : 'text-slate-900'}`}>{settings.lastSyncedAt ? new Date(settings.lastSyncedAt).toLocaleString() : '從未同步'}</span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[9px] font-black text-slate-500 uppercase tracking-widest">目前使用容量</span>
-                <span className="text-[10px] font-black text-blue-600 mono">{formatSize(settings.cloudUsedSize)}</span>
+                <span className={`text-[9px] font-black uppercase tracking-widest ${syncStatus === 'UNAUTHORIZED' ? 'text-rose-400' : 'text-slate-500'}`}>目前使用容量</span>
+                <span className={`text-[10px] font-black mono ${syncStatus === 'UNAUTHORIZED' ? 'text-rose-600' : 'text-blue-600'}`}>{formatSize(settings.cloudUsedSize)}</span>
               </div>
             </div>
 
@@ -193,17 +196,17 @@ const SettingsView: React.FC<SettingsViewProps> = ({
               <button 
                 onClick={onAuthorize}
                 disabled={isSyncing}
-                className={`py-4 rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-50 ${syncStatus === 'UNAUTHORIZED' ? 'bg-blue-600 text-white animate-pulse' : 'bg-slate-200 text-slate-700'}`}
+                className={`py-5 rounded-[1.5rem] font-black text-xs uppercase tracking-[0.3em] shadow-2xl flex items-center justify-center gap-3 active:scale-95 transition-all disabled:opacity-50 ${syncStatus === 'UNAUTHORIZED' ? 'bg-rose-600 text-white ring-8 ring-rose-500/10 animate-pulse' : 'bg-slate-900 text-white'}`}
               >
-                <Key size={14} />
-                Google 帳號授權 (Authorize)
+                <Key size={18} strokeWidth={3} />
+                {syncStatus === 'UNAUTHORIZED' ? '立即重新授權 Google 帳號' : 'Google 帳號授權 (Authorize)'}
               </button>
 
               <div className="grid grid-cols-2 gap-3">
                 <button 
                   onClick={onManualSync}
                   disabled={isSyncing || syncStatus === 'UNAUTHORIZED'}
-                  className="py-4 bg-slate-900 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-30 disabled:grayscale"
+                  className="py-4 bg-slate-100 text-slate-900 border border-slate-200 rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-lg flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-30 disabled:grayscale"
                 >
                   {isSyncing && !isRecovering ? <RefreshCw size={14} className="animate-spin" /> : <RefreshCw size={14} />}
                   手動同步備份
@@ -211,7 +214,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
                 <button 
                   onClick={onRestoreBackup}
                   disabled={isSyncing || syncStatus === 'UNAUTHORIZED'}
-                  className="py-4 bg-blue-600 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-30 disabled:grayscale"
+                  className="py-4 bg-blue-600 text-white rounded-2xl font-black text-[10px] uppercase tracking-widest shadow-lg flex items-center justify-center gap-2 active:scale-95 transition-all disabled:opacity-30 disabled:grayscale"
                 >
                   {isRecovering ? <RefreshCw size={14} className="animate-spin" /> : <CloudDownload size={14} />}
                   還原雲端數據
@@ -219,8 +222,8 @@ const SettingsView: React.FC<SettingsViewProps> = ({
               </div>
             </div>
             
-            <p className="text-[8px] text-slate-400 font-bold uppercase tracking-tighter leading-relaxed">
-              * 您必須先完成「Google 帳號授權」才能進行手動同步或還原。
+            <p className={`text-[8px] font-bold uppercase tracking-tighter leading-relaxed ${syncStatus === 'UNAUTHORIZED' ? 'text-rose-500' : 'text-slate-400'}`}>
+              * {syncStatus === 'UNAUTHORIZED' ? '請先完成「重新授權」以解鎖同步與還原按鈕。' : '您必須先完成「Google 帳號授權」才能進行手動同步或還原。'}
             </p>
 
             <div className="pt-6 border-t border-slate-100">
@@ -293,7 +296,7 @@ const SettingsView: React.FC<SettingsViewProps> = ({
 
             <SettingSubSection id="symbols" icon={<Box size={16} />} title="常用標的" active={expandedSection === 'symbols'} toggle={() => setExpandedSection(expandedSection === 'symbols' ? null : 'symbols')} current={`${settings.frequentSymbols.length} 個標的`}>
               <div className="space-y-2">
-                <div className="flex flex-wrap gap-1">{settings.frequentSymbols.map(s => <span key={s} className="flex items-center gap-1 px-2 py-1 bg-slate-100 rounded-lg text-[8px] font-black mono">{s}<X size={10} className="text-slate-400單位 cursor-pointer" onClick={() => setConfirmDelete({type:'symbol', value:s, label:s})} /></span>)}</div>
+                <div className="flex flex-wrap gap-1">{settings.frequentSymbols.map(s => <span key={s} className="flex items-center gap-1 px-2 py-1 bg-slate-100 rounded-lg text-[8px] font-black mono">{s}<X size={10} className="text-slate-400 cursor-pointer" onClick={() => setConfirmDelete({type:'symbol', value:s, label:s})} /></span>)}</div>
                 <div className="flex gap-1"><input type="text" value={newSymbol} onChange={e => setNewSymbol(e.target.value)} placeholder="新標的" className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-[10px] font-black focus:outline-none"/><button onClick={addSymbol} className="px-4 bg-slate-900 text-white rounded-xl text-[10px] font-black uppercase">新增</button></div>
               </div>
             </SettingSubSection>

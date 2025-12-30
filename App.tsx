@@ -1,6 +1,5 @@
-
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import { Plus, Calendar, BarChart3, History, Sparkles, Settings as SettingsIcon, Eye, EyeOff, LogOut, ShieldAlert, Shapes, ShieldCheck, Cloud, RefreshCw, CheckCircle2, CloudAlert } from 'lucide-react';
+import { Plus, Calendar, BarChart3, History, Sparkles, Settings as SettingsIcon, Eye, EyeOff, LogOut, ShieldAlert, Shapes, ShieldCheck, Cloud, RefreshCw, CheckCircle2, CloudAlert, AlertTriangle } from 'lucide-react';
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 import { doc, onSnapshot, collection, query, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 import { auth, db as firestoreDb } from './firebase';
@@ -361,15 +360,18 @@ const App: React.FC = () => {
           <div className="flex items-center gap-1 sm:gap-2">
             <div 
               onClick={() => syncToCloud(trades, settings, false)}
-              className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl transition-all cursor-pointer ${syncStatus === 'SYNCING' ? 'bg-blue-50 text-blue-500' : syncStatus === 'SUCCESS' ? 'bg-emerald-50 text-emerald-500' : syncStatus === 'UNAUTHORIZED' ? 'bg-rose-50 text-rose-500' : 'bg-slate-50 text-slate-400 hover:bg-slate-100'}`}
+              className={`flex items-center gap-1.5 px-2 py-1.5 rounded-xl transition-all cursor-pointer ${syncStatus === 'SYNCING' ? 'bg-blue-50 text-blue-500' : syncStatus === 'SUCCESS' ? 'bg-emerald-50 text-emerald-500' : syncStatus === 'UNAUTHORIZED' ? 'bg-rose-600 text-white shadow-lg ring-4 ring-rose-500/20 animate-pulse' : 'bg-slate-50 text-slate-400 hover:bg-slate-100'}`}
             >
               {syncStatus === 'SYNCING' ? <RefreshCw size={14} className="animate-spin" /> : syncStatus === 'SUCCESS' ? <CheckCircle2 size={14} /> : syncStatus === 'UNAUTHORIZED' ? <CloudAlert size={14} /> : <Cloud size={14} />}
               {countdown !== null && syncStatus === 'IDLE' && countdown > 0 && (
                 <span className="text-[9px] font-black mono text-blue-500/70 ml-0.5">{countdown}s</span>
               )}
               <div className="flex flex-col items-start leading-none">
-                <span className="hidden md:inline text-[7px] font-black uppercase tracking-widest">Personal Drive Safe</span>
-                {settings.cloudUsedSize && <span className="hidden md:inline text-[6px] font-bold text-slate-400 mono">{formatSize(settings.cloudUsedSize)}</span>}
+                <span className={`hidden md:inline text-[7px] font-black uppercase tracking-widest ${syncStatus === 'UNAUTHORIZED' ? 'text-white' : ''}`}>
+                  {syncStatus === 'UNAUTHORIZED' ? '需重新授權' : 'Personal Drive Safe'}
+                </span>
+                {settings.cloudUsedSize && syncStatus !== 'UNAUTHORIZED' && <span className="hidden md:inline text-[6px] font-bold text-slate-400 mono">{formatSize(settings.cloudUsedSize)}</span>}
+                {syncStatus === 'UNAUTHORIZED' && <span className="hidden md:inline text-[6px] font-black text-rose-100 uppercase mt-0.5">授權已失效</span>}
               </div>
             </div>
             
