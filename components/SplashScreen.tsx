@@ -11,13 +11,13 @@ const SplashScreen: React.FC<SplashScreenProps> = ({ onFinish }) => {
   const [progress, setProgress] = useState(0);
 
   useEffect(() => {
-    // 階段動畫定時器
-    const startTimer = setTimeout(() => setStage(0), 50); // 極短延遲確保渲染穩定
-    const timer1 = setTimeout(() => setStage(1), 1000);
+    // 階段動畫定時器 - 優化過渡時間，讓進度條更早出現
+    const startTimer = setTimeout(() => setStage(0), 50);
+    const timer1 = setTimeout(() => setStage(1), 300); // 縮短原本 1000ms 的等待
     const timer2 = setTimeout(() => {
       setStage(2);
       setTimeout(onFinish, 800); // 等待淡出動畫結束
-    }, 3000);
+    }, 3200);
 
     // 進度條模擬
     const interval = setInterval(() => {
