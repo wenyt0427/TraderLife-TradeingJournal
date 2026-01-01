@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Plus, Calendar, BarChart3, History, Sparkles, Settings as SettingsIcon, Eye, EyeOff, LogOut, ShieldAlert, Shapes, ShieldCheck, Cloud, RefreshCw, CheckCircle2, CloudAlert, AlertTriangle, Globe, Timer } from 'lucide-react';
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
@@ -51,7 +52,6 @@ const App: React.FC = () => {
   const [authLoading, setAuthLoading] = useState(true);
   const [dbInstance, setDbInstance] = useState<TraderLifeDB | null>(null);
 
-  // Sync state
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('IDLE');
   const [syncProgress, setSyncProgress] = useState<SyncProgress>({ percentage: 0, message: '' });
   const [countdown, setCountdown] = useState<number | null>(null);
@@ -60,7 +60,6 @@ const App: React.FC = () => {
   const [cloudBackupInfo, setCloudBackupInfo] = useState<{ date: string; count: number; size?: string } | null>(null);
   const [pendingRestoreData, setPendingRestoreData] = useState<{ trades: Trade[], settings: UserSettings } | null>(null);
 
-  // Exit logic state
   const [showExitToast, setShowExitToast] = useState(false);
   const lastBackPressTime = useRef<number>(0);
 
@@ -90,48 +89,36 @@ const App: React.FC = () => {
     return userProfile?.role === 'ADMIN' || userProfile?.role === 'SUPER_ADMIN';
   }, [currentUser, userProfile]);
 
-  // Back button handling logic
   useEffect(() => {
-    // We use history states to trap the back button
     if (!window.history.state || !window.history.state.trapped) {
       window.history.pushState({ trapped: true }, '');
     }
 
     const handlePopState = (e: PopStateEvent) => {
-      // Priority: check if child modals handled it first (using a global flag or custom mechanism)
       const now = Date.now();
-      
-      // Prevent multiple listeners from firing if they coexist (safety throttle)
       if ((window as any).lastBackHandledAt && now - (window as any).lastBackHandledAt < 50) return;
 
-      // Check if sub-modals (Share, Lightbox, etc.) were handled in components
       if ((window as any).subModalHandled) {
         (window as any).subModalHandled = false;
         window.history.pushState({ trapped: true }, '');
         return;
       }
 
-      // Close open modals
       if (selectedTrade || isAddModalOpen || showRecovery) {
         (window as any).lastBackHandledAt = now;
         setSelectedTrade(null);
         setIsAddModalOpen(false);
         setShowRecovery(false);
-        // Push state again to maintain the trap
         window.history.pushState({ trapped: true }, '');
         return;
       }
 
-      // Home screen exit logic
       if (now - lastBackPressTime.current < 2000) {
-        // Double press: let it exit (native behavior)
-        // No pushState here means the next back goes back to actual previous page
       } else {
         (window as any).lastBackHandledAt = now;
         lastBackPressTime.current = now;
         setShowExitToast(true);
         setTimeout(() => setShowExitToast(false), 2000);
-        // Push state again to trap the next one
         window.history.pushState({ trapped: true }, '');
       }
     };
@@ -368,35 +355,35 @@ const App: React.FC = () => {
   if (userProfile && userProfile.status !== 'ACTIVE' && !isAdmin) {
     return (
       <div className="fixed inset-0 z-[2000] bg-[#f8fafc] flex items-center justify-center p-6 text-center">
-        <div className="w-full max-md bg-white rounded-[2.5rem] border border-slate-200 shadow-2xl p-8">
+        <div className="w-full max-md bg-white rounded-[2.5rem] border border-slate-200 shadow-2xl p-8 animate-in zoom-in duration-300">
           <ShieldAlert size={48} className="text-rose-500 mx-auto mb-4" />
           <h2 className="text-xl font-black mb-2">{userProfile.status === 'PENDING' ? t.pending : t.blocked}</h2>
-          <p className="text-xs text-slate-50 mb-6">Please contact administrator.</p>
-          <button onClick={handleLogout} className="w-full py-4 bg-slate-900 text-white rounded-2xl font-black text-xs uppercase tracking-widest">{t.logout}</button>
+          <p className="text-xs text-slate-500 mb-6 uppercase font-bold tracking-widest">Access Restricted</p>
+          <button onClick={handleLogout} className="w-full py-4 bg-slate-900 text-white rounded-2xl font-black text-xs uppercase tracking-widest active:scale-95 transition-transform">{t.logout}</button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className={`min-h-screen bg-white text-slate-800 font-sans flex flex-col`}>
+    <div className={`min-h-screen bg-[#f8fafc] text-slate-800 font-sans flex flex-col`}>
       <header className="fixed top-0 left-0 right-0 z-40 bg-white/70 backdrop-blur-xl border-b border-slate-200/50">
         <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <TraderLifeLogo size={22} className={themeText} />
             <div className="hidden sm:flex flex-col"><span className="text-xs font-black text-slate-900 uppercase">TraderLife</span></div>
-            <div className="ml-2 flex bg-slate-100 p-0.5 rounded-full">
-              <button onClick={() => setAppMode('JOURNAL')} className={`px-2.5 py-1 rounded-full text-[8px] font-black ${appMode === 'JOURNAL' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-400'}`}>{t.journal}</button>
-              <button onClick={() => setAppMode('BACKTEST')} className={`px-2.5 py-1 rounded-full text-[8px] font-black ${appMode === 'BACKTEST' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-400'}`}>{t.backtest}</button>
+            <div className="ml-2 flex bg-slate-100 p-0.5 rounded-full border border-slate-200/50">
+              <button onClick={() => setAppMode('JOURNAL')} className={`px-2.5 py-1 rounded-full text-[8px] font-black transition-all ${appMode === 'JOURNAL' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-400'}`}>{t.journal}</button>
+              <button onClick={() => setAppMode('BACKTEST')} className={`px-2.5 py-1 rounded-full text-[8px] font-black transition-all ${appMode === 'BACKTEST' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-400'}`}>{t.backtest}</button>
             </div>
           </div>
           <div className="flex items-center gap-1 sm:gap-2">
-            <div onClick={() => syncToCloud(trades, settings, true)} className={`group flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer border ${syncStatus === 'SYNCING' ? 'bg-blue-50 text-blue-500 border-blue-100' : syncStatus === 'SUCCESS' ? 'bg-emerald-50 text-emerald-500 border-emerald-100' : syncStatus === 'UNAUTHORIZED' ? 'bg-rose-600 text-white shadow-lg border-rose-500 ring-4 ring-rose-500/20 animate-pulse' : 'bg-white border-slate-100 text-slate-400 hover:bg-slate-50'}`}>
+            <div onClick={() => syncToCloud(trades, settings, true)} className={`group flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer border ${syncStatus === 'SYNCING' ? 'bg-blue-50 text-blue-500 border-blue-100' : syncStatus === 'SUCCESS' ? 'bg-emerald-50 text-emerald-500 border-emerald-100' : syncStatus === 'UNAUTHORIZED' ? 'bg-rose-600 text-white shadow-lg border-rose-500 ring-4 ring-rose-500/10 animate-pulse' : 'bg-white border-slate-100 text-slate-400 hover:bg-slate-50'}`}>
               <div className="relative flex items-center gap-1.5">
                 {syncStatus === 'SYNCING' ? <RefreshCw size={14} className="animate-spin" /> : syncStatus === 'SUCCESS' ? <CheckCircle2 size={14} /> : syncStatus === 'UNAUTHORIZED' ? <CloudAlert size={14} /> : <Cloud size={14} />}
                 
                 {countdown !== null && syncStatus === 'IDLE' && (
-                  <div className="flex items-center gap-1 bg-blue-500 text-white px-1.5 py-0.5 rounded-lg shadow-sm border border-blue-400 animate-in slide-in-from-right-2 duration-300">
+                  <div className="flex items-center gap-1 bg-blue-500 text-white px-1.5 py-0.5 rounded-lg shadow-sm border border-blue-400">
                     <Timer size={10} strokeWidth={3} className="animate-pulse" />
                     <span className="text-[9px] font-black mono">{countdown}</span>
                   </div>
@@ -409,51 +396,52 @@ const App: React.FC = () => {
                 {settings.cloudUsedSize && syncStatus === 'IDLE' && <span className="hidden md:inline text-[6px] font-bold text-slate-400 mono">{formatSize(settings.cloudUsedSize)}{settings.cloudLimitSize ? ` / ${formatSize(settings.cloudLimitSize)}` : ''}</span>}
               </div>
             </div>
-            <button onClick={() => setIsPrivacyActive(!isPrivacyActive)} className={`p-2 rounded-xl transition-all ${isPrivacyActive ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-400'}`}>{isPrivacyActive ? <EyeOff size={14} /> : <Eye size={14} />}</button>
-            <div className="w-px h-6 bg-slate-100 mx-1"></div>
-            <span className={`text-[10px] sm:text-xs font-black mono ${totalPnlValue >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>{isPrivacyActive ? '••••' : (totalPnlValue >= 0 ? '+$' : '-$') + Math.abs(totalPnlValue).toLocaleString()}</span>
-            <button onClick={handleLogout} className="p-2 text-slate-400 hover:text-rose-500 flex items-center gap-1"><LogOut size={16} /><span className="hidden sm:inline text-[8px] font-black uppercase">{t.logout}</span></button>
+            <button onClick={() => setIsPrivacyActive(!isPrivacyActive)} className={`p-2 rounded-xl transition-all active-scale ${isPrivacyActive ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/20' : 'bg-slate-100 text-slate-400 hover:bg-slate-200'}`}>{isPrivacyActive ? <EyeOff size={14} /> : <Eye size={14} />}</button>
+            <div className="w-px h-6 bg-slate-200 mx-1"></div>
+            <span className={`text-[11px] sm:text-xs font-black mono px-1 ${totalPnlValue >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>{isPrivacyActive ? '••••' : (totalPnlValue >= 0 ? '+$' : '-$') + Math.abs(totalPnlValue).toLocaleString()}</span>
+            <button onClick={handleLogout} className="p-2 text-slate-400 hover:text-rose-500 flex items-center gap-1 active-scale transition-colors"><LogOut size={16} /><span className="hidden sm:inline text-[8px] font-black uppercase">{t.logout}</span></button>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-7xl mx-auto w-full px-4 pt-16 pb-36">
-        <div className="mb-4 flex items-end justify-between px-2 pt-4">
-          <div>
-            <div className="flex items-center gap-1 mb-0.5"><Sparkles size={12} className={themeText} /><span className={`text-[9px] font-bold ${themeText} uppercase`}>{appMode} MODE</span></div>
-            <h2 className="text-2xl font-black text-slate-900 tracking-tight">{activeView === 'CALENDAR' ? t.calendar : activeView === 'CATEGORIES' ? t.categories : activeView === 'ANALYTICS' ? t.analytics : activeView === 'ADMIN_PANEL' ? t.adminPanel : t.settings}</h2>
+      <main className="flex-1 max-w-7xl mx-auto w-full px-4 pt-16 pb-40">
+        <div className="mb-4 flex items-end justify-between px-2 pt-6">
+          <div className="animate-fade">
+            <div className="flex items-center gap-1.5 mb-1"><Sparkles size={12} className={themeText} /><span className={`text-[9px] font-black ${themeText} uppercase tracking-[0.2em]`}>{appMode} MODE</span></div>
+            <h2 className="text-3xl font-black text-slate-900 tracking-tighter">{activeView === 'CALENDAR' ? t.calendar : activeView === 'CATEGORIES' ? t.categories : activeView === 'ANALYTICS' ? t.analytics : activeView === 'ADMIN_PANEL' ? t.adminPanel : t.settings}</h2>
           </div>
         </div>
 
-        {activeView === 'CALENDAR' ? (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between px-2">
-               <MonthSummary trades={trades} currentDate={currentDate} isPrivacyActive={isPrivacyActive} settings={settings} />
+        <div className="animate-fade" style={{ animationDelay: '0.1s' }}>
+          {activeView === 'CALENDAR' ? (
+            <div className="space-y-5">
+              <div className="px-2">
+                 <MonthSummary trades={trades} currentDate={currentDate} isPrivacyActive={isPrivacyActive} settings={settings} />
+              </div>
+              <TradeCalendar trades={trades} currentDate={currentDate} selectedDate={selectedDateKey} onDateChange={setCurrentDate} onSelectDay={setSelectedDateKey} onSelectTrade={setSelectedTrade} settings={settings} isPrivacyActive={isPrivacyActive} />
             </div>
-            <TradeCalendar trades={trades} currentDate={currentDate} selectedDate={selectedDateKey} onDateChange={setCurrentDate} onSelectDay={setSelectedDateKey} onSelectTrade={setSelectedTrade} settings={settings} isPrivacyActive={isPrivacyActive} />
-          </div>
-        ) : activeView === 'CATEGORIES' ? <CategoriesView trades={trades} onSelectTrade={setSelectedTrade} settings={settings} /> : 
-            activeView === 'ANALYTICS' ? <AnalyticsView trades={trades} isPrivacyActive={isPrivacyActive} settings={settings} /> : 
-            activeView === 'ADMIN_PANEL' ? <AdminPanelView onBack={() => setActiveView('SETTINGS')} currentUserRole={userProfile?.role} language={settings.language} /> : 
-            <SettingsView 
-              settings={settings} onUpdateSettings={handleUpdateSettings} isAdmin={isAdmin} onEnterAdmin={() => setActiveView('ADMIN_PANEL')} userProfile={userProfile}
-              syncStatus={syncStatus} syncProgress={syncProgress} onAuthorize={handleAuthorize} onManualSync={() => syncToCloud(trades, settings, true)}
-              onRestoreBackup={() => handleRestoreFromCloud(true)} onDeleteAllData={handleDeleteAllData} isRecovering={isRecovering}
-            />}
+          ) : activeView === 'CATEGORIES' ? <CategoriesView trades={trades} onSelectTrade={setSelectedTrade} settings={settings} /> : 
+              activeView === 'ANALYTICS' ? <AnalyticsView trades={trades} isPrivacyActive={isPrivacyActive} settings={settings} /> : 
+              activeView === 'ADMIN_PANEL' ? <AdminPanelView onBack={() => setActiveView('SETTINGS')} currentUserRole={userProfile?.role} language={settings.language} /> : 
+              <SettingsView 
+                settings={settings} onUpdateSettings={handleUpdateSettings} isAdmin={isAdmin} onEnterAdmin={() => setActiveView('ADMIN_PANEL')} userProfile={userProfile}
+                syncStatus={syncStatus} syncProgress={syncProgress} onAuthorize={handleAuthorize} onManualSync={() => syncToCloud(trades, settings, true)}
+                onRestoreBackup={() => handleRestoreFromCloud(true)} onDeleteAllData={handleDeleteAllData} isRecovering={isRecovering}
+              />}
+        </div>
       </main>
 
-      <nav className="fixed bottom-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-3xl border-t border-slate-200">
+      <nav className="fixed bottom-0 left-0 right-0 z-50 floating-nav">
         <div className="max-w-screen-md mx-auto px-4 flex items-end justify-between py-3">
-          <button onClick={() => { setActiveView('CALENDAR'); setSelectedDateKey(null); }} className={`flex-1 flex flex-col items-center gap-1 ${activeView === 'CALENDAR' ? themeText : 'text-slate-400'}`}><Calendar size={22} /><span className="text-[9px] font-black uppercase">{t.calendar}</span></button>
-          <button onClick={() => setActiveView('CATEGORIES')} className={`flex-1 flex flex-col items-center gap-1 ${activeView === 'CATEGORIES' ? themeText : 'text-slate-400'}`}><Shapes size={22} /><span className="text-[9px] font-black uppercase">{t.categories}</span></button>
-          <div className="flex-1 flex justify-center -mt-10"><button onClick={() => setIsAddModalOpen(true)} className={`w-14 h-14 ${appMode === 'JOURNAL' ? 'bg-slate-900' : 'bg-indigo-900'} rounded-full flex items-center justify-center text-white border-4 border-white shadow-xl`}><Plus size={30} strokeWidth={3} /></button></div>
-          <button onClick={() => setActiveView('ANALYTICS')} className={`flex-1 flex flex-col items-center gap-1 ${activeView === 'ANALYTICS' ? themeText : 'text-slate-400'}`}><BarChart3 size={22} /><span className="text-[9px] font-black uppercase">{t.analytics}</span></button>
-          <button onClick={() => setActiveView('SETTINGS')} className={`flex-1 flex flex-col items-center gap-1 ${activeView === 'SETTINGS' || activeView === 'ADMIN_PANEL' ? themeText : 'text-slate-400'}`}><SettingsIcon size={22} /><span className="text-[9px] font-black uppercase">{t.settings}</span></button>
+          <button onClick={() => { setActiveView('CALENDAR'); setSelectedDateKey(null); }} className={`flex-1 flex flex-col items-center gap-1.5 transition-all active-scale ${activeView === 'CALENDAR' ? themeText : 'text-slate-400'}`}><Calendar size={22} /><span className="text-[9px] font-black uppercase tracking-tighter">{t.calendar}</span></button>
+          <button onClick={() => setActiveView('CATEGORIES')} className={`flex-1 flex flex-col items-center gap-1.5 transition-all active-scale ${activeView === 'CATEGORIES' ? themeText : 'text-slate-400'}`}><Shapes size={22} /><span className="text-[9px] font-black uppercase tracking-tighter">{t.categories}</span></button>
+          <div className="flex-1 flex justify-center -mt-10 mb-1"><button onClick={() => setIsAddModalOpen(true)} className={`w-15 h-15 ${appMode === 'JOURNAL' ? 'bg-slate-900 shadow-slate-900/20' : 'bg-indigo-900 shadow-indigo-900/20'} rounded-full flex items-center justify-center text-white border-4 border-white shadow-2xl active:scale-90 transition-transform`}><Plus size={32} strokeWidth={3} /></button></div>
+          <button onClick={() => setActiveView('ANALYTICS')} className={`flex-1 flex flex-col items-center gap-1.5 transition-all active-scale ${activeView === 'ANALYTICS' ? themeText : 'text-slate-400'}`}><BarChart3 size={22} /><span className="text-[9px] font-black uppercase tracking-tighter">{t.analytics}</span></button>
+          <button onClick={() => setActiveView('SETTINGS')} className={`flex-1 flex flex-col items-center gap-1.5 transition-all active-scale ${activeView === 'SETTINGS' || activeView === 'ADMIN_PANEL' ? themeText : 'text-slate-400'}`}><SettingsIcon size={22} /><span className="text-[9px] font-black uppercase tracking-tighter">{t.settings}</span></button>
         </div>
       </nav>
 
-      {/* Exit Toast UI */}
-      <div className={`fixed bottom-24 left-1/2 -translate-x-1/2 z-[5000] px-6 py-3 bg-slate-900/90 backdrop-blur-md text-white rounded-full text-[10px] font-black uppercase tracking-[0.2em] shadow-2xl transition-all duration-300 pointer-events-none ${showExitToast ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
+      <div className={`fixed bottom-28 left-1/2 -translate-x-1/2 z-[5000] px-6 py-3 bg-slate-900/95 backdrop-blur-md text-white rounded-full text-[10px] font-black uppercase tracking-[0.2em] shadow-2xl shadow-black/20 transition-all duration-300 pointer-events-none ${showExitToast ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
         {t.pressAgainToExit}
       </div>
 
