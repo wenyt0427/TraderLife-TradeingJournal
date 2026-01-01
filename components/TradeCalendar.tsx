@@ -1,4 +1,3 @@
-
 import React, { useMemo, useState } from 'react';
 import { Trade, DayStats, UserSettings, CalendarLayout } from '../types';
 import { ChevronLeft, ChevronRight, LayoutGrid, List, ChevronDown, Filter, X, Triangle, AlertTriangle } from 'lucide-react';
@@ -16,6 +15,7 @@ interface TradeCalendarProps {
 }
 
 const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, selectedDate, onDateChange, onSelectDay, onSelectTrade, settings, isPrivacyActive }) => {
+  // Defaulting to 'GRID' (日曆模式)
   const [layoutMode, setLayoutMode] = useState<CalendarLayout>('GRID');
   const [activeTagFilter, setActiveTagFilter] = useState<string | null>(null);
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
@@ -138,26 +138,21 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
       const isSelected = selectedDate === dateKey;
 
       let heatClass = 'bg-white hover:bg-slate-50';
-      let pnlColor = 'text-slate-400';
-      let rrBg = 'bg-slate-100 text-slate-500';
+      let pnlColor = 'text-blue-900/60';
+      let rrBg = 'bg-slate-50 text-blue-900/70';
       let borderColor = 'border-slate-100';
 
       if (dayStats) {
         if (dayStats.totalPnl > 0) {
-          heatClass = 'bg-emerald-50/60 hover:bg-emerald-100/60';
-          pnlColor = 'text-emerald-600';
-          rrBg = 'bg-emerald-500 text-white';
-          borderColor = 'border-emerald-200/50';
+          heatClass = 'bg-emerald-50 hover:bg-emerald-100/50';
+          pnlColor = 'text-emerald-700';
+          rrBg = 'bg-emerald-600 text-white';
+          borderColor = 'border-emerald-100';
         } else if (dayStats.totalPnl < 0) {
-          heatClass = 'bg-rose-50/60 hover:bg-rose-100/60';
-          pnlColor = 'text-rose-600';
-          rrBg = 'bg-rose-500 text-white';
-          borderColor = 'border-rose-200/50';
-        } else if (dayStats.tradeCount > 0) {
-          heatClass = 'bg-slate-50 hover:bg-slate-100';
-          pnlColor = 'text-slate-500';
-          rrBg = 'bg-slate-400 text-white';
-          borderColor = 'border-slate-200';
+          heatClass = 'bg-rose-50 hover:bg-rose-100/50';
+          pnlColor = 'text-rose-700';
+          rrBg = 'bg-rose-600 text-white';
+          borderColor = 'border-rose-100';
         }
       }
 
@@ -168,37 +163,37 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
         <div 
           key={d} 
           onClick={() => onSelectDay(isSelected ? null : dateKey)}
-          className={`relative min-h-[65px] p-1.5 border rounded-xl flex flex-col items-center justify-between transition-all duration-300 cursor-pointer group shadow-sm overflow-hidden
-            ${isSelected ? 'ring-2 ring-blue-500 bg-white border-blue-500 z-10 scale-[1.03]' : isToday ? 'border-blue-300 bg-blue-50/20' : borderColor} 
+          className={`relative min-h-[60px] p-1 border rounded-lg flex flex-col items-center justify-between transition-all duration-300 cursor-pointer group shadow-sm overflow-hidden
+            ${isSelected ? 'ring-2 ring-current bg-white border-blue-500 z-10 scale-[1.02]' : isToday ? 'border-blue-200 bg-blue-50/10' : borderColor} 
             ${heatClass}
           `}
         >
-          <div className="w-full flex justify-between items-start leading-none">
-              <span className={`text-[10px] font-black ${isSelected ? 'text-blue-600' : isToday ? 'text-blue-500' : 'text-slate-400'}`}>{d}</span>
+          <div className="w-full flex justify-between items-start leading-none px-0.5">
+              <span className={`text-[9px] font-black ${isSelected ? 'text-blue-600' : isToday ? 'text-blue-500' : 'text-blue-900/70'}`}>{d}</span>
               {dayStats && dayStats.tradeCount > 1 && (
-                  <span className="text-[7px] font-bold text-slate-400/80">{dayStats.tradeCount}x</span>
+                  <span className="text-[7px] font-black text-blue-900/50">{dayStats.tradeCount}x</span>
               )}
           </div>
 
           {dayStats ? (
             <div className="flex-1 flex flex-col items-center justify-center w-full relative">
               {dayStats.openTradeCount > 0 && (
-                <div className="absolute -top-1 right-0 text-blue-500 flex items-center justify-center">
-                  <Triangle size={10} fill="currentColor" className="opacity-40" />
-                  <span className="absolute text-[6px] font-black text-white">{dayStats.openTradeCount}</span>
+                <div className="absolute top-0 right-0 text-blue-600 flex items-center justify-center">
+                  <Triangle size={11} fill="currentColor" className="opacity-30" />
+                  <span className="absolute text-[6px] font-black">{dayStats.openTradeCount}</span>
                 </div>
               )}
               {closedTradeCount > 0 ? (
                 <>
-                  <div className={`text-[9px] font-black mono leading-tight mb-1 ${pnlColor}`}>
+                  <div className={`text-[8px] font-black mono leading-tight ${pnlColor}`}>
                     {!isPrivacyActive && dayStats.totalPnl > 0 ? '+' : ''}{formatPnlValue(dayStats.totalPnl)}
                   </div>
-                  <div className={`px-1.5 py-0.5 rounded-md text-[6.5px] font-black mono shadow-sm ${rrBg}`}>
+                  <div className={`mt-0.5 px-1 py-0.5 rounded-md text-[6px] font-black mono ${rrBg}`}>
                       {avgRr}R
                   </div>
                 </>
               ) : (
-                <div className="text-[7px] font-black text-blue-400 uppercase tracking-tighter animate-pulse">{t.running}</div>
+                <div className="text-[8px] font-black text-blue-400 uppercase tracking-tighter">{t.running}</div>
               )}
             </div>
           ) : (
@@ -208,9 +203,9 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
       );
     }
     return (
-      <div className="grid grid-cols-7 gap-2">
+      <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
         {weekLabels.map(day => (
-          <div key={day} className="text-[8px] font-black text-slate-400 text-center pb-2 uppercase tracking-[0.2em]">{day}</div>
+          <div key={day} className="text-[8px] font-black text-blue-900/70 text-center pb-1 uppercase tracking-[0.2em]">{day}</div>
         ))}
         {days}
       </div>
@@ -231,9 +226,9 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
       <div 
         key={trade.id}
         onClick={() => onSelectTrade?.(trade)}
-        className="relative bg-white border border-slate-100 rounded-[1.2rem] p-4 transition-all cursor-pointer hover:border-blue-200 hover:shadow-xl hover:shadow-blue-900/5 active:scale-[0.98] group overflow-hidden"
+        className="relative bg-white border border-slate-100 rounded-[1rem] p-3.5 py-3.5 transition-all cursor-pointer hover:border-current hover:shadow-md active:scale-[0.985] group"
       >
-        <div className={`absolute left-0 top-0 bottom-0 w-[4px] transition-all group-hover:w-[6px] ${
+        <div className={`absolute left-0 top-3 bottom-3 w-[3px] rounded-r-full transition-all group-hover:w-[4px] ${
           isOpen ? 'bg-blue-400' :
           isWin 
           ? 'bg-emerald-500' 
@@ -242,42 +237,42 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
           : 'bg-slate-300'
         }`}></div>
         
-        <div className="flex items-center justify-between pl-2">
-          <div className="flex flex-col gap-1">
+        <div className="flex items-center justify-between pl-4">
+          <div className="flex flex-col gap-0.5">
             <div className="flex items-center gap-2">
-              <span className="text-[16px] font-black text-slate-900 tracking-tight mono uppercase">{trade.symbol}</span>
+              <span className="text-[15px] font-black text-slate-900 tracking-tight mono uppercase">{trade.symbol}</span>
               {isOpen ? (
-                <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-600 text-[8px] font-black tracking-widest uppercase">
-                  <AlertTriangle size={10} /> {t.running}
+                <div className="flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-blue-50 text-blue-600 text-[7px] font-black tracking-widest uppercase">
+                  <AlertTriangle size={8} /> {t.running}
                 </div>
               ) : (
-                <span className={`px-2 py-0.5 rounded-md text-[8px] font-black tracking-widest uppercase ${
+                <span className={`px-1.5 py-0.5 rounded-md text-[7px] font-black tracking-widest uppercase ${
                   isWin 
                   ? 'bg-emerald-50 text-emerald-600' 
                   : isLoss 
                   ? 'bg-rose-50 text-rose-600' 
-                  : 'bg-slate-50 text-slate-400'
+                  : 'bg-slate-50 text-blue-900/70'
                 }`}>
-                  {isWin ? t.win : isLoss ? t.loss : t.flat}
+                  {isWin ? t.win.toUpperCase() : isLoss ? t.loss.toUpperCase() : t.flat.toUpperCase()}
                 </span>
               )}
             </div>
             
-            <div className="flex items-center gap-2 text-slate-400 text-[10px] font-bold">
+            <div className="flex items-center gap-2 text-blue-900/80 text-[10px] font-black">
               <span className="mono">{dateString}</span>
-              <span className="text-slate-200">•</span>
-              <span className="truncate max-w-[140px] uppercase font-black">{primaryTag}</span>
+              <span className="text-slate-300 text-[8px]">•</span>
+              <span className="truncate max-w-[120px] uppercase">{primaryTag}</span>
             </div>
           </div>
 
-          <div className="flex flex-col items-end gap-1">
-            <div className={`text-[18px] font-black mono tracking-tight leading-none ${
+          <div className="flex flex-col items-end gap-0.5">
+            <div className={`text-[17px] font-black mono tracking-tight leading-none ${
               isOpen ? 'text-blue-400' :
-              isWin ? 'text-emerald-600' : isLoss ? 'text-rose-600' : 'text-slate-400'
+              isWin ? 'text-emerald-600' : isLoss ? 'text-rose-600' : 'text-blue-900/60'
             }`}>
               {isOpen ? '--' : isPrivacyActive ? '••••' : (trade.pnl > 0 ? '+' : '') + trade.pnl.toLocaleString(undefined, { maximumFractionDigits: 0 })}
             </div>
-            <div className="text-slate-400 text-[10px] font-black uppercase tracking-tight">
+            <div className="text-slate-700 text-[9px] font-black uppercase tracking-tight">
               {sessionDisplay}
             </div>
           </div>
@@ -288,26 +283,26 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
 
   const renderStripView = () => {
     return (
-      <div className="space-y-4">
-        <div className="flex flex-col bg-slate-50/50 rounded-2xl border border-slate-100 overflow-hidden">
+      <div className="space-y-3">
+        <div className="flex flex-col bg-slate-50/50 rounded-xl border border-slate-100 overflow-hidden">
           <button 
             onClick={() => setIsFilterExpanded(!isFilterExpanded)}
-            className="flex items-center justify-between px-4 py-3 hover:bg-slate-100/50 transition-colors"
+            className="flex items-center justify-between px-3 py-2 hover:bg-slate-100/50 transition-colors"
           >
             <div className="flex items-center gap-2">
-              <Filter size={14} className="text-slate-400" />
-              <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
+              <Filter size={11} className="text-blue-900/70" />
+              <span className="text-[9px] font-black text-blue-900/70 uppercase tracking-widest">
                 {t.filterConditions} {activeTagFilter ? `(#${activeTagFilter})` : ''}
               </span>
             </div>
-            <ChevronDown size={14} className={`text-slate-400 transition-transform duration-300 ${isFilterExpanded ? 'rotate-180' : ''}`} />
+            <ChevronDown size={12} className={`text-blue-900/50 transition-transform duration-300 ${isFilterExpanded ? 'rotate-180' : ''}`} />
           </button>
           
-          <div className={`transition-all duration-300 ease-in-out ${isFilterExpanded ? 'max-h-[250px] opacity-100 p-4 pt-0' : 'max-h-0 opacity-0 pointer-events-none'}`}>
-            <div className="flex gap-2 overflow-x-auto pb-2 no-scrollbar">
+          <div className={`transition-all duration-300 ease-in-out ${isFilterExpanded ? 'max-h-[200px] opacity-100 p-2 pt-0' : 'max-h-0 opacity-0 pointer-events-none'}`}>
+            <div className="flex gap-1 overflow-x-auto pb-1 no-scrollbar">
               <button 
                 onClick={() => setActiveTagFilter(null)}
-                className={`px-3 py-1.5 rounded-xl text-[9px] font-black uppercase transition-all shrink-0 ${!activeTagFilter ? 'bg-slate-900 text-white shadow-lg' : 'bg-white border border-slate-100 text-slate-500 hover:border-slate-300'}`}
+                className={`px-2.5 py-1 rounded-lg text-[8px] font-black uppercase transition-all shrink-0 ${!activeTagFilter ? 'bg-slate-900 text-white shadow-md' : 'bg-white border border-slate-100 text-blue-900/80 hover:border-slate-300'}`}
               >
                 {t.all}
               </button>
@@ -315,7 +310,7 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
                 <button 
                   key={tag}
                   onClick={() => setActiveTagFilter(tag)}
-                  className={`px-3 py-1.5 rounded-xl text-[9px] font-black uppercase transition-all shrink-0 ${activeTagFilter === tag ? 'bg-blue-600 text-white shadow-lg shadow-blue-900/10' : 'bg-white border border-slate-100 text-slate-500 hover:border-blue-200'}`}
+                  className={`px-2.5 py-1 rounded-lg text-[8px] font-black uppercase transition-all shrink-0 ${activeTagFilter === tag ? 'bg-current text-white shadow-md' : 'bg-white border border-slate-100 text-blue-900/80 hover:border-blue-200'}`}
                 >
                   #{tag}
                 </button>
@@ -325,11 +320,11 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
         </div>
 
         {filteredStripTrades.length === 0 ? (
-          <div className="py-16 text-center bg-slate-50/50 rounded-[2rem] border border-dashed border-slate-200">
-            <p className="text-slate-400 text-[10px] font-black uppercase tracking-widest">{t.noRecords}</p>
+          <div className="py-12 text-center bg-slate-50/50 rounded-[1.5rem] border border-dashed border-slate-200">
+            <p className="text-blue-900/60 text-[9px] font-black uppercase tracking-widest">{t.noRecords}</p>
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="space-y-2">
             {filteredStripTrades.map(renderTradeCard)}
           </div>
         )}
@@ -340,17 +335,17 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
   const renderSelectedDayTrades = () => {
     if (!selectedDate || selectedDayTrades.length === 0) return null;
     return (
-      <div className="mt-8 pt-8 border-t border-slate-100 space-y-4 animate-in fade-in slide-in-from-top-4 duration-500">
+      <div className="mt-6 pt-6 border-t border-slate-100 space-y-3 animate-in fade-in slide-in-from-top-2 duration-300">
         <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-3">
-            <div className="w-2 h-5 bg-blue-600 rounded-full"></div>
-            <h3 className="text-xs font-black text-slate-900 uppercase tracking-widest">
-              {new Date(selectedDate).toLocaleDateString(lang, { month: 'long', day: 'numeric' })} {t.journal}
+          <div className="flex items-center gap-2">
+            <div className="w-1.5 h-4 bg-blue-600 rounded-full"></div>
+            <h3 className="text-[10px] font-black text-slate-900 uppercase tracking-widest">
+              {new Date(selectedDate).toLocaleDateString(lang, { month: 'short', day: 'numeric' })} {t.journal}
             </h3>
           </div>
-          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{selectedDayTrades.length} Trades</span>
+          <span className="text-[8px] font-black text-blue-900/50 uppercase tracking-widest">{selectedDayTrades.length} Trades</span>
         </div>
-        <div className="space-y-3">
+        <div className="space-y-2">
           {selectedDayTrades.map(renderTradeCard)}
         </div>
       </div>
@@ -358,49 +353,49 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
   };
 
   return (
-    <div className="w-full glass-card rounded-[2rem] p-5 sm:p-6 shadow-2xl shadow-blue-900/5">
-      <div className="flex items-center justify-between mb-6 px-1">
-        <div className="flex items-center gap-2">
-            <div className="relative group">
+    <div className="w-full glass-card rounded-[1.5rem] p-4 sm:p-5 shadow-xl shadow-slate-200/30">
+      <div className="flex items-center justify-between mb-4 px-1">
+        <div className="flex items-center gap-1">
+            <div className="relative">
               <select 
                 value={currentDate.getMonth()} 
                 onChange={(e) => { onDateChange(new Date(currentDate.getFullYear(), parseInt(e.target.value), 1)); setActiveTagFilter(null); }}
-                className="appearance-none bg-slate-50 hover:bg-slate-100 pr-8 pl-3 py-1.5 rounded-xl text-xl font-black text-slate-900 cursor-pointer focus:outline-none transition-all"
+                className="appearance-none bg-transparent hover:bg-slate-100/50 pr-5 pl-1 py-0.5 rounded-lg text-lg font-black text-slate-900 cursor-pointer focus:outline-none transition-colors"
               >
                 {monthNames.map((name, i) => <option key={name} value={i}>{name}</option>)}
               </select>
-              <ChevronDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none group-hover:text-slate-600 transition-colors" />
+              <ChevronDown size={12} className="absolute right-0 top-1/2 -translate-y-1/2 text-blue-900/60 pointer-events-none" />
             </div>
-            <div className="relative group">
+            <div className="relative">
               <select 
                 value={currentDate.getFullYear()} 
                 onChange={(e) => { onDateChange(new Date(parseInt(e.target.value), currentDate.getMonth(), 1)); setActiveTagFilter(null); }}
-                className="appearance-none bg-slate-50 hover:bg-slate-100 pr-7 pl-2 py-1 rounded-lg text-xs font-black text-slate-400 mono cursor-pointer focus:outline-none transition-all mt-1"
+                className="appearance-none bg-transparent hover:bg-slate-100/50 pr-5 pl-1 py-0.5 rounded-lg text-[10px] font-black text-blue-900/70 mono cursor-pointer focus:outline-none transition-colors mt-0.5"
               >
                 {years.map(year => <option key={year} value={year}>{year}</option>)}
               </select>
-              <ChevronDown size={10} className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-300 pointer-events-none group-hover:text-slate-400 transition-colors" />
+              <ChevronDown size={8} className="absolute right-0 top-1/2 -translate-y-1/2 text-blue-900/50 pointer-events-none" />
             </div>
         </div>
         
-        <div className="flex items-center gap-3">
-          <div className="flex bg-slate-100/50 rounded-xl p-1 border border-slate-100">
+        <div className="flex items-center gap-1.5">
+          <div className="flex bg-slate-100 rounded-lg p-0.5 border border-slate-200">
             <button 
               onClick={() => setLayoutMode('GRID')}
-              className={`p-2 rounded-lg transition-all ${layoutMode === 'GRID' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-400 hover:text-slate-600'}`}
+              className={`p-1.5 rounded-md transition-all ${layoutMode === 'GRID' ? 'bg-white shadow-sm' : 'text-blue-900/70 hover:text-slate-600'}`}
             >
-              <LayoutGrid size={16} />
+              <LayoutGrid size={14} />
             </button>
             <button 
               onClick={() => setLayoutMode('STRIP')}
-              className={`p-2 rounded-lg transition-all ${layoutMode === 'STRIP' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-400 hover:text-slate-600'}`}
+              className={`p-1.5 rounded-md transition-all ${layoutMode === 'STRIP' ? 'bg-white shadow-sm' : 'text-blue-900/70 hover:text-slate-600'}`}
             >
-              <List size={16} />
+              <List size={14} />
             </button>
           </div>
-          <div className="flex items-center gap-1">
-            <button onClick={prevMonth} className="p-2 text-slate-400 hover:text-slate-900 transition-colors"><ChevronLeft size={18} strokeWidth={3} /></button>
-            <button onClick={nextMonth} className="p-2 text-slate-400 hover:text-slate-900 transition-colors"><ChevronRight size={18} strokeWidth={3} /></button>
+          <div className="flex items-center">
+            <button onClick={prevMonth} className="p-1.5 text-blue-900/70 hover:text-slate-900 transition-colors"><ChevronLeft size={16} strokeWidth={3} /></button>
+            <button onClick={nextMonth} className="p-1.5 text-blue-900/70 hover:text-slate-900 transition-colors"><ChevronRight size={16} strokeWidth={3} /></button>
           </div>
         </div>
       </div>
