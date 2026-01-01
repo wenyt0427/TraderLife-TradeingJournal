@@ -1,4 +1,3 @@
-
 import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { X, Check, DollarSign, Activity, Trash2, ChevronDown, Clock, Calendar as CalendarIcon, Type, Plus, Tag as TagIcon, Sparkles, Image as ImageIcon, MapPin, AlignLeft, Hash, Target, Save, Maximize2, Edit2, Crop, LayoutList } from 'lucide-react';
 import { Trade, TradeSide, UserSettings, TradeImage, Viewport, TradeStatus } from '../types';
@@ -478,7 +477,7 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
                 </div>
 
                 {images.length > 0 ? (
-                  <div className="space-y-8">
+                  <div className="space-y-0">
                     <div className="relative group/carousel">
                       <div className="relative overflow-hidden w-full touch-pan-y cursor-grab active:cursor-grabbing min-h-[200px]" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd} onMouseDown={onTouchStart} onMouseMove={onTouchMove} onMouseUp={onTouchEnd} onMouseLeave={onTouchEnd}>
                         <div className="flex w-full transition-transform duration-500 ease-out pointer-events-none" style={{ transform: `translateX(-${activeImageIndex * 100}%)` }}>
@@ -512,17 +511,17 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
                         {images.length > 1 && <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-2 p-2 bg-black/20 backdrop-blur-md rounded-full z-10">{images.map((_, idx) => <div key={idx} onClick={(e) => { e.stopPropagation(); setActiveImageIndex(idx); }} className={`h-1.5 rounded-full transition-all cursor-pointer ${idx === activeImageIndex ? 'w-10 bg-white shadow-[0_0_10px_rgba(255,255,255,0.5)]' : 'w-2 bg-white/30 hover:bg-white/50'}`}/>)}</div>}
                       </div>
 
-                      <div className="mt-8">
+                      <div className="mt-0">
                         {isEditingDescription ? (
-                          <div className="flex flex-col gap-3 animate-in fade-in slide-in-from-top-4 bg-blue-50/50 p-6 rounded-3xl border border-blue-100">
-                            <div className="flex items-center justify-between mb-1"><span className="text-[10px] font-black text-blue-600 uppercase tracking-widest">{t.editAnnotation} #{activeImageIndex + 1}</span><button type="button" onClick={() => setIsEditingDescription(false)} className="text-blue-400 hover:text-blue-600 transition-colors"><X size={14}/></button></div>
-                            <textarea autoFocus rows={4} value={currentImage?.description || ''} onChange={(e) => updateImageDescription(activeImageIndex, e.target.value)} className="w-full bg-white border border-blue-200 rounded-2xl px-5 py-4 text-xs font-bold focus:outline-none focus:ring-4 focus:ring-blue-500/10 resize-none shadow-sm" placeholder={t.annotationPlaceholder} />
-                            <button type="button" onClick={() => setIsEditingDescription(false)} className="self-end px-6 py-2 bg-blue-600 text-white rounded-xl text-[11px] font-black uppercase shadow-xl shadow-blue-200 hover:bg-blue-700 active:scale-95 transition-all">{t.saveChanges}</button>
+                          <div className="flex flex-col gap-1 animate-in fade-in slide-in-from-top-4 bg-blue-50/50 p-2 rounded-none border-x border-b border-blue-100">
+                            <div className="flex items-center justify-between"><span className="text-[10px] font-black text-blue-600 uppercase tracking-widest">Figure {activeImageIndex + 1}</span><button type="button" onClick={() => setIsEditingDescription(false)} className="text-blue-400 hover:text-blue-600 transition-colors"><X size={14}/></button></div>
+                            <textarea autoFocus rows={3} value={currentImage?.description || ''} onChange={(e) => updateImageDescription(activeImageIndex, e.target.value)} className="w-full bg-white border border-blue-200 rounded-none px-4 py-3 text-xs font-bold focus:outline-none focus:ring-4 focus:ring-blue-500/10 resize-none shadow-sm" placeholder={t.annotationPlaceholder} />
+                            <button type="button" onClick={() => setIsEditingDescription(false)} className="self-end px-6 py-2 bg-blue-600 text-white rounded-xl text-[11px] font-black uppercase shadow-xl shadow-blue-200 hover:bg-blue-700 active:scale-95 transition-all mt-2">{t.saveChanges}</button>
                           </div>
                         ) : (
-                          <div onClick={() => setIsEditingDescription(true)} className="group flex flex-col gap-3 bg-slate-50/50 p-6 rounded-[2rem] border-2 border-transparent hover:border-blue-100 hover:bg-white transition-all cursor-pointer shadow-sm">
-                            <div className="flex items-center justify-between"><div className="flex items-center gap-2"><AlignLeft size={12} className="text-blue-900/60 group-hover:text-blue-500 transition-colors" /><span className="text-[9px] font-black text-blue-900/70 uppercase tracking-widest">{t.chartAnalysis}</span></div><div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-all text-blue-500"><Edit2 size={10} /><span className="text-[8px] font-black uppercase">{t.editNote}</span></div></div>
-                            <p className={`text-[11px] font-black uppercase tracking-tight leading-relaxed whitespace-pre-wrap ${currentImage?.description ? 'text-blue-900/80' : 'text-blue-900/50 italic'}`}>{currentImage?.description || t.annotationPlaceholder}</p>
+                          <div onClick={() => setIsEditingDescription(true)} className="group flex flex-col gap-1 bg-slate-50/50 p-2 rounded-none border-x border-b border-transparent hover:border-blue-100 hover:bg-white transition-all cursor-pointer shadow-sm">
+                            <div className="flex items-center justify-between"><div className="flex items-center gap-2"><AlignLeft size={12} className="text-blue-900/60 group-hover:text-blue-500 transition-colors" /><span className="text-[9px] font-black text-blue-900/70 uppercase tracking-widest">Figure {activeImageIndex + 1}</span></div><div className="flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-all text-blue-500"><Edit2 size={10} /><span className="text-[8px] font-black uppercase">{t.editNote}</span></div></div>
+                            <p className={`text-[11px] font-black uppercase tracking-tight leading-relaxed whitespace-pre-wrap px-1 ${currentImage?.description ? 'text-blue-900/80' : 'text-blue-900/50 italic'}`}>{currentImage?.description || t.annotationPlaceholder}</p>
                           </div>
                         )}
                       </div>
