@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Plus, Calendar, BarChart3, History, Sparkles, Settings as SettingsIcon, Eye, EyeOff, LogOut, ShieldAlert, Shapes, ShieldCheck, Cloud, RefreshCw, CheckCircle2, CloudAlert, AlertTriangle, Globe, Timer } from 'lucide-react';
 import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
@@ -14,7 +13,6 @@ import CategoriesView from './components/CategoriesView';
 import MonthSummary from './components/MonthSummary';
 import AdminPanelView from './components/AdminPanelView';
 import TraderLifeLogo from './components/Logo';
-import SplashScreen from './components/SplashScreen';
 import AuthView from './components/AuthView';
 import RecoveryModal from './components/RecoveryModal';
 import { Trade, ViewType, UserSettings, AppMode, UserProfile, SyncStatus, SyncProgress, Language } from './types';
@@ -44,7 +42,6 @@ const App: React.FC = () => {
   const [activeView, setActiveView] = useState<ViewType>('CALENDAR');
   const [trades, setTrades] = useState<Trade[]>([]);
   const [isPrivacyActive, setIsPrivacyActive] = useState(false);
-  const [showSplash, setShowSplash] = useState(true);
   const [isInitialized, setIsInitialized] = useState(false);
   
   const [currentUser, setCurrentUser] = useState<any>(null);
@@ -93,32 +90,46 @@ const App: React.FC = () => {
 
   // Back button handling logic
   useEffect(() => {
+    // We use history states to trap the back button
     if (!window.history.state || !window.history.state.trapped) {
       window.history.pushState({ trapped: true }, '');
     }
 
     const handlePopState = (e: PopStateEvent) => {
+      // Priority: check if child modals handled it first (using a global flag or custom mechanism)
       const now = Date.now();
+      
+      // Prevent multiple listeners from firing if they coexist (safety throttle)
       if ((window as any).lastBackHandledAt && now - (window as any).lastBackHandledAt < 50) return;
+
+      // Check if sub-modals (Share, Lightbox, etc.) were handled in components
       if ((window as any).subModalHandled) {
         (window as any).subModalHandled = false;
         window.history.pushState({ trapped: true }, '');
         return;
       }
+
+      // Close open modals
       if (selectedTrade || isAddModalOpen || showRecovery) {
         (window as any).lastBackHandledAt = now;
         setSelectedTrade(null);
         setIsAddModalOpen(false);
         setShowRecovery(false);
+        // Push state again to maintain the trap
         window.history.pushState({ trapped: true }, '');
         return;
       }
+
+      // Home screen exit logic
       if (now - lastBackPressTime.current < 2000) {
+        // Double press: let it exit (native behavior)
+        // No pushState here means the next back goes back to actual previous page
       } else {
         (window as any).lastBackHandledAt = now;
         lastBackPressTime.current = now;
         setShowExitToast(true);
         setTimeout(() => setShowExitToast(false), 2000);
+        // Push state again to trap the next one
         window.history.pushState({ trapped: true }, '');
       }
     };
@@ -153,12 +164,15 @@ const App: React.FC = () => {
   const syncToCloud = async (currentTrades: Trade[], currentSettings: UserSettings, interactive: boolean = true) => {
     if (!currentUser) return;
     if (!interactive && syncStatus === 'SYNCING') return;
+
     setSyncStatus('SYNCING');
     setSyncProgress({ percentage: 0, message: 'Connecting...' });
+    
     try {
       const result = await syncTradesToDrive(currentTrades, currentSettings, (percentage, message) => {
         setSyncProgress({ percentage, message });
       }, interactive);
+      
       const newSettings = { 
         ...currentSettings, 
         lastSyncedAt: result.updatedAt, 
@@ -168,6 +182,7 @@ const App: React.FC = () => {
       };
       setSettings(newSettings);
       if (dbInstance) await dbInstance.saveSettings(newSettings);
+      
       setSyncStatus('SUCCESS');
       setTimeout(() => setSyncStatus('IDLE'), 3000);
     } catch (e: any) {
@@ -187,8 +202,10 @@ const App: React.FC = () => {
       setCountdown(null);
       return;
     }
+
     if (syncStatus === 'IDLE') {
       setCountdown(settings.autoSyncInterval);
+      
       const timer = setInterval(() => {
         setCountdown(prev => {
           if (prev === null) return settings.autoSyncInterval;
@@ -283,9 +300,11 @@ const App: React.FC = () => {
       try {
         let idbTrades = await dbInstance.getAllTrades();
         let idbSettings = await dbInstance.getSettings();
+        
         if (idbSettings) {
           setSettings({ ...idbSettings, language: settings.language });
         }
+        
         if (idbTrades.length > 0) { setTrades(idbTrades); setIsInitialized(true); }
         else handleRestoreFromCloud(false);
       } catch (e) { setIsInitialized(true); }
@@ -340,9 +359,7 @@ const App: React.FC = () => {
     return trades.reduce((sum, trade) => trade.status === 'OPEN' ? sum : sum + (trade.pnl || 0), 0);
   }, [trades]);
 
-  // 合併加載狀態邏輯：Splash Screen 為唯一的加載入口，直到身份驗證完成
-  if (showSplash || authLoading) return <SplashScreen onFinish={() => setShowSplash(false)} />;
-  
+  if (authLoading) return <div className="fixed inset-0 bg-white flex items-center justify-center"><TraderLifeLogo size={48} className="animate-pulse" /></div>;
   if (!currentUser) return <AuthView onSuccess={(lang) => setSettings(prev => ({ ...prev, language: lang }))} />;
 
   if (userProfile && userProfile.status !== 'ACTIVE' && !isAdmin) {
@@ -374,6 +391,7 @@ const App: React.FC = () => {
             <div onClick={() => syncToCloud(trades, settings, true)} className={`group flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer border ${syncStatus === 'SYNCING' ? 'bg-blue-50 text-blue-500 border-blue-100' : syncStatus === 'SUCCESS' ? 'bg-emerald-50 text-emerald-500 border-emerald-100' : syncStatus === 'UNAUTHORIZED' ? 'bg-rose-600 text-white shadow-lg border-rose-500 ring-4 ring-rose-500/20 animate-pulse' : 'bg-white border-slate-100 text-slate-400 hover:bg-slate-50'}`}>
               <div className="relative flex items-center gap-1.5">
                 {syncStatus === 'SYNCING' ? <RefreshCw size={14} className="animate-spin" /> : syncStatus === 'SUCCESS' ? <CheckCircle2 size={14} /> : syncStatus === 'UNAUTHORIZED' ? <CloudAlert size={14} /> : <Cloud size={14} />}
+                
                 {countdown !== null && syncStatus === 'IDLE' && (
                   <div className="flex items-center gap-1 bg-blue-500 text-white px-1.5 py-0.5 rounded-lg shadow-sm border border-blue-400 animate-in slide-in-from-right-2 duration-300">
                     <Timer size={10} strokeWidth={3} className="animate-pulse" />
@@ -381,6 +399,7 @@ const App: React.FC = () => {
                   </div>
                 )}
               </div>
+              
               <div className="flex flex-col items-start leading-none">
                 <span className={`hidden md:inline text-[7px] font-black uppercase tracking-widest ${syncStatus === 'UNAUTHORIZED' ? 'text-white' : 'text-slate-900'}`}>{syncStatus === 'SYNCING' ? t.syncing : syncStatus === 'UNAUTHORIZED' ? t.unauthorized : 'Google Drive Sync'}</span>
                 {countdown !== null && syncStatus === 'IDLE' && <span className="hidden md:inline text-[6px] font-black text-blue-500/70 uppercase tracking-tighter animate-pulse">{t.autoSyncIn.replace('{s}', countdown.toString())}</span>}
@@ -430,6 +449,7 @@ const App: React.FC = () => {
         </div>
       </nav>
 
+      {/* Exit Toast UI */}
       <div className={`fixed bottom-24 left-1/2 -translate-x-1/2 z-[5000] px-6 py-3 bg-slate-900/90 backdrop-blur-md text-white rounded-full text-[10px] font-black uppercase tracking-[0.2em] shadow-2xl transition-all duration-300 pointer-events-none ${showExitToast ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'}`}>
         {t.pressAgainToExit}
       </div>
