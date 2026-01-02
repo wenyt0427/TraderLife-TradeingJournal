@@ -229,12 +229,7 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
       );
     }
     return (
-      <div 
-        className="grid grid-cols-7 gap-1.5 sm:gap-2 touch-pan-y"
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-      >
+      <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
         {weekLabels.map(day => (
           <div key={day} className="text-[8px] font-black text-blue-900/70 text-center pb-1 uppercase tracking-[0.2em]">{day}</div>
         ))}
@@ -431,7 +426,12 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
         </div>
       </div>
 
-      <div className="transition-all duration-500">
+      <div 
+        className="transition-all duration-500 touch-pan-y"
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+      >
         {layoutMode === 'GRID' ? (
           <>
             {renderGridView()}
