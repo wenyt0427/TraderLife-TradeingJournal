@@ -1,9 +1,136 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { X, Calendar, Target, Award, Info, Trash2, Clock, Zap, Edit2, Plus, Tag as TagIcon, Check, Image as ImageIcon, MapPin, AlignLeft, Share2, Maximize2, MessageSquare, Save, DollarSign, Crop, LayoutList, AlertCircle, ChevronRight } from 'lucide-react';
-import { Trade, UserSettings, AppMode, Viewport } from '../types';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { X, Calendar, Target, Award, Info, Trash2, Clock, Zap, Edit2, Plus, Tag as TagIcon, Check, Image as ImageIcon, MapPin, AlignLeft, Share2, Maximize2, MessageSquare, Save, DollarSign, Crop, LayoutList, AlertCircle, ChevronRight, PenTool } from 'lucide-react';
+import { Trade, UserSettings, AppMode, Viewport, Annotation } from '../types';
 import ShareTradeModal from './ShareTradeModal';
 import { compressImage } from '../imageUtils';
 import { translations } from '../translations';
+import ImageEditor from './ImageEditor';
+
+const AnnotationOverlay: React.FC<{ annotations: Annotation[] }> = ({ annotations }) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const draw = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = rect.width * window.devicePixelRatio;
+    canvas.height = rect.height * window.devicePixelRatio;
+    ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+
+    ctx.clearRect(0, 0, rect.width, rect.height);
+    if (!annotations || !annotations.length) return;
+
+    annotations.forEach(a => {
+      ctx.save();
+      
+      let cx = 0, cy = 0;
+      if ((a.type === 'brush' || a.type === 'eraser') && a.points?.length) {
+        let minX = 100, minY = 100, maxX = 0, maxY = 0;
+        a.points.forEach(p => { 
+          minX = Math.min(minX, p.x); minY = Math.min(minY, p.y); 
+          maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y); 
+        });
+        cx = ((minX + maxX) / 2 / 100) * rect.width;
+        cy = ((minY + maxY) / 2 / 100) * rect.height;
+      } else if (a.type === 'text' && a.start) {
+        const fontSizePercent = (a.width / 1000) * 100;
+        const textWidthPercent = (a.text?.length || 5) * (fontSizePercent * 0.6);
+        const minX = a.start.x;
+        const maxX = a.start.x + textWidthPercent;
+        const minY = a.start.y - fontSizePercent;
+        const maxY = a.start.y + (fontSizePercent * 0.2);
+        cx = ((minX + maxX) / 2 / 100) * rect.width;
+        cy = ((minY + maxY) / 2 / 100) * rect.height;
+      } else if (a.start && a.end) {
+        cx = ((a.start.x + a.end.x) / 2 / 100) * rect.width;
+        cy = ((a.start.y + a.end.y) / 2 / 100) * rect.height;
+      }
+
+      if (a.rotation) {
+        ctx.translate(cx, cy);
+        ctx.rotate(a.rotation);
+        ctx.translate(-cx, -cy);
+      }
+
+      ctx.strokeStyle = a.color;
+      ctx.fillStyle = a.color;
+      ctx.lineWidth = (a.width / 1000) * rect.width;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      if (a.type === 'eraser') {
+        ctx.globalCompositeOperation = 'destination-out';
+      } else {
+        ctx.globalCompositeOperation = 'source-over';
+      }
+
+      if ((a.type === 'brush' || a.type === 'eraser') && a.points) {
+        ctx.beginPath();
+        a.points.forEach((p, i) => {
+          const x = (p.x / 100) * rect.width;
+          const y = (p.y / 100) * rect.height;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      } else if (a.type === 'line' && a.start && a.end) {
+        const x1 = (a.start.x / 100) * rect.width;
+        const y1 = (a.start.y / 100) * rect.height;
+        const x2 = (a.end.x / 100) * rect.width;
+        const y2 = (a.end.y / 100) * rect.height;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      } else if (a.type === 'arrow' && a.start && a.end) {
+        const x1 = (a.start.x / 100) * rect.width;
+        const y1 = (a.start.y / 100) * rect.height;
+        const x2 = (a.end.x / 100) * rect.width;
+        const y2 = (a.end.y / 100) * rect.height;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+        ctx.stroke();
+        const angle = Math.atan2(y2 - y1, x2 - x1);
+        const headlen = ctx.lineWidth * 4;
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - headlen * Math.cos(angle - Math.PI / 6), y2 - headlen * Math.sin(angle - Math.PI / 6));
+        ctx.lineTo(x2 - headlen * Math.cos(angle + Math.PI / 6), y2 - headlen * Math.sin(angle + Math.PI / 6));
+        ctx.closePath(); ctx.fill();
+      } else if (a.type === 'rect' && a.start && a.end) {
+        const x1 = (a.start.x / 100) * rect.width;
+        const y1 = (a.start.y / 100) * rect.height;
+        const x2 = (a.end.x / 100) * rect.width;
+        const y2 = (a.end.y / 100) * rect.height;
+        ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+      } else if (a.type === 'text' && a.start && a.text) {
+        const x = (a.start.x / 100) * rect.width;
+        const y = (a.start.y / 100) * rect.height;
+        const fontSize = (a.width / 1000) * rect.width;
+        ctx.font = `bold ${fontSize}px sans-serif`;
+        ctx.fillText(a.text, x, y);
+      }
+      ctx.restore();
+    });
+  }, [annotations]);
+
+  useEffect(() => {
+    draw();
+    const observer = new ResizeObserver(() => draw());
+    if (canvasRef.current) observer.observe(canvasRef.current);
+    return () => observer.disconnect();
+  }, [draw]);
+
+  return (
+    <canvas 
+      ref={canvasRef} 
+      className="absolute inset-0 w-full h-full pointer-events-none"
+    />
+  );
+};
 
 interface TradeDetailModalProps {
   trade: Trade;
@@ -91,7 +218,7 @@ const ViewportEditor: React.FC<{
           <button onClick={onCancel} className="p-2 hover:bg-white/10 rounded-full transition-colors"><X size={20}/></button>
         </div>
         <div className="w-full flex justify-center bg-slate-900 rounded-2xl overflow-hidden shadow-2xl border border-white/10 p-4 min-h-[300px] items-center">
-          <div ref={containerRef} className="relative inline-block leading-[0]">
+          <div ref={containerRef} className="relative inline-block leading-0">
             <img src={image} className="max-w-full max-h-[60vh] block opacity-40 select-none pointer-events-none" />
             <div 
               className="absolute border-2 border-blue-500 shadow-[0_0_0_9999px_rgba(0,0,0,0.6)] cursor-move"
@@ -137,14 +264,14 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [isLightboxOpen, setIsLightboxOpen] = useState(false);
   const [isViewportEditorOpen, setIsViewportEditorOpen] = useState(false);
+  const [isImageEditorOpen, setIsImageEditorOpen] = useState(false);
 
   const touchStartX = useRef<number | null>(null);
   const touchEndX = useRef<number | null>(null);
   const minSwipeDistance = 50;
 
-  // Sub-modal back button trap
   useEffect(() => {
-    if (isViewportEditorOpen || isLightboxOpen || isShareModalOpen || isConfirmingDelete) {
+    if (isViewportEditorOpen || isLightboxOpen || isShareModalOpen || isConfirmingDelete || isImageEditorOpen) {
       const handlePop = () => {
         const now = Date.now();
         (window as any).lastBackHandledAt = now;
@@ -153,11 +280,12 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
         setIsLightboxOpen(false);
         setIsShareModalOpen(false);
         setIsConfirmingDelete(false);
+        setIsImageEditorOpen(false);
       };
       window.addEventListener('popstate', handlePop);
       return () => window.removeEventListener('popstate', handlePop);
     }
-  }, [isViewportEditorOpen, isLightboxOpen, isShareModalOpen, isConfirmingDelete]);
+  }, [isViewportEditorOpen, isLightboxOpen, isShareModalOpen, isConfirmingDelete, isImageEditorOpen]);
 
   useEffect(() => {
     const handleEsc = (e: KeyboardEvent) => { if (e.key === 'Escape') setIsLightboxOpen(false); };
@@ -205,7 +333,7 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
       const newImages = [...(trade.images || [])];
       for (const file of fileArray) {
         const compressedData = await compressImage(file);
-        newImages.push({ data: compressedData, description: '' });
+        newImages.push({ data: compressedData, description: '', annotations: [] });
       }
       onUpdate({ ...trade, images: newImages });
       setActiveImageIndex(newImages.length - 1);
@@ -217,6 +345,7 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
   };
   const updateImageDescription = (index: number, description: string) => { if (onUpdate) { const newImages = trade.images.map((img, i) => i === index ? { ...img, description } : img); onUpdate({ ...trade, images: newImages }); } };
   const updateImageViewport = (index: number, viewport: Viewport) => { if (onUpdate) { const newImages = trade.images.map((img, i) => i === index ? { ...img, viewport } : img); onUpdate({ ...trade, images: newImages }); } setIsViewportEditorOpen(false); };
+  const updateImageAnnotations = (index: number, annotations: Annotation[]) => { if (onUpdate) { const newImages = trade.images.map((img, i) => i === index ? { ...img, annotations } : img); onUpdate({ ...trade, images: newImages }); } setIsImageEditorOpen(false); };
   const updateTradeNotes = (newNotes: string) => { if (onUpdate) onUpdate({ ...trade, notes: newNotes }); };
   const nextImage = () => { if (trade.images && activeImageIndex < trade.images.length - 1) { setActiveImageIndex(prev => prev + 1); setIsEditingDescription(false); } };
   const prevImage = () => { if (activeImageIndex > 0) { setActiveImageIndex(prev => prev - 1); setIsEditingDescription(false); } };
@@ -354,13 +483,21 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
                           <div key={idx} className="min-w-full flex items-center justify-center relative p-1">
                             <div className="relative w-full bg-slate-950 border border-slate-200 rounded-[2.5rem] shadow-2xl overflow-hidden pointer-events-auto">
                               {isFull ? (
-                                <img src={img.data} onLoad={(e) => { const r = e.currentTarget.naturalHeight / e.currentTarget.naturalWidth; if (Number.isFinite(r)) setImageRatios(prev => ({ ...prev, [idx]: r })); }} className="block w-full h-auto max-h-[80vh] object-contain select-none" alt={`Evidence ${idx + 1}`} draggable={false} />
+                                <div className="relative w-full h-auto">
+                                  <img src={img.data} onLoad={(e) => { const r = e.currentTarget.naturalHeight / e.currentTarget.naturalWidth; if (Number.isFinite(r)) setImageRatios(prev => ({ ...prev, [idx]: r })); }} className="block w-full h-auto max-h-[80vh] object-contain select-none" alt={`Evidence ${idx + 1}`} draggable={false} />
+                                  {img.annotations && <AnnotationOverlay annotations={img.annotations} />}
+                                </div>
                               ) : (
                                 <div className="w-full relative overflow-hidden" style={{ paddingBottom: `${padBottom}%` }}>
                                   <img src={img.data} onLoad={(e) => { const r = e.currentTarget.naturalHeight / e.currentTarget.naturalWidth; if (Number.isFinite(r)) setImageRatios(prev => ({ ...prev, [idx]: r })); }} className="absolute block select-none" style={{ width: `${zoomWidth}%`, left: `${leftOffset}%`, top: `${topOffset}%`, height: 'auto', maxWidth: 'none', maxHeight: 'none' }} alt={`Evidence ${idx + 1}`} draggable={false} />
+                                  {img.annotations && <div className="absolute" style={{ width: `${zoomWidth}%`, left: `${leftOffset}%`, top: `${topOffset}%`, aspectRatio: `1 / ${naturalRatio}` }}><AnnotationOverlay annotations={img.annotations} /></div>}
                                 </div>
                               )}
-                              <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover/carousel:opacity-100 transition-all z-10"><button type="button" onClick={() => setIsViewportEditorOpen(true)} className="p-2.5 bg-black/40 backdrop-blur-md text-white/60 hover:text-white hover:bg-black/60 rounded-full border border-white/10"><Crop size={18} /></button><button onClick={() => setIsLightboxOpen(true)} className="p-2.5 bg-black/40 backdrop-blur-md text-white/60 hover:text-white hover:bg-black/60 rounded-full transition-all border border-white/10 z-10"><Maximize2 size={18} /></button></div>
+                              <div className="absolute top-4 right-4 flex gap-2 opacity-0 group-hover/carousel:opacity-100 transition-all z-10">
+                                <button type="button" onClick={() => setIsImageEditorOpen(true)} className="p-2.5 bg-black/40 backdrop-blur-md text-white/60 hover:text-white hover:bg-black/60 rounded-full border border-white/10"><PenTool size={18} /></button>
+                                <button type="button" onClick={() => setIsViewportEditorOpen(true)} className="p-2.5 bg-black/40 backdrop-blur-md text-white/60 hover:text-white hover:bg-black/60 rounded-full border border-white/10"><Crop size={18} /></button>
+                                <button onClick={() => setIsLightboxOpen(true)} className="p-2.5 bg-black/40 backdrop-blur-md text-white/60 hover:text-white hover:bg-black/60 rounded-full transition-all border border-white/10 z-10"><Maximize2 size={18} /></button>
+                              </div>
                               <button type="button" onClick={(e) => { e.stopPropagation(); removeImage(idx); }} className="absolute top-4 left-4 p-2.5 bg-rose-500/80 hover:bg-rose-600 text-white rounded-xl shadow-lg backdrop-blur-sm opacity-0 group-hover/carousel:opacity-100 transition-all active:scale-90 z-20"><Trash2 size={16} strokeWidth={2.5} /></button>
                             </div>
                           </div>
@@ -376,7 +513,7 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
               ) : <div className="py-20 bg-slate-50 border border-dashed border-slate-200 rounded-[3rem] flex flex-col items-center justify-center text-blue-900/50"><ImageIcon size={48} strokeWidth={1} className="mb-4" /><span className="text-[11px] font-black uppercase tracking-[0.3em]">{t.noRecords}</span></div>}
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-6 border-t border-slate-50">
-               <div className="space-y-4"><div className="flex items-center justify-between"><div className="flex items-center gap-2"><div className="w-1.5 h-4 bg-slate-200 rounded-full"></div><h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{t.retrospective}</h3></div>{!isEditingNotes && <button onClick={() => setIsEditingNotes(true)} className="text-blue-500 hover:text-blue-700 transition-colors flex items-center gap-1.5"><Edit2 size={10} /><span className="text-[9px] font-black uppercase">{t.editJournal}</span></button>}</div>{isEditingNotes ? <div className="flex flex-col gap-3 animate-in fade-in slide-in-from-top-4 bg-slate-50 p-6 rounded-[2.5rem] border border-blue-100"><textarea autoFocus rows={6} value={trade.notes || ''} onChange={(e) => updateTradeNotes(e.target.value)} className="w-full bg-white border border-slate-200 rounded-2xl px-5 py-4 text-xs font-bold focus:outline-none focus:ring-4 focus:ring-blue-500/10 resize-none shadow-sm text-slate-800" placeholder="..." /><button onClick={() => setIsEditingNotes(false)} className="self-end px-6 py-2 bg-slate-900 text-white rounded-xl text-[11px] font-black uppercase shadow-xl hover:bg-slate-800 active:scale-95 transition-all">{t.saveRetrospective}</button></div> : <div onClick={() => setIsEditingNotes(true)} className="group p-7 bg-slate-50/50 rounded-[2.5rem] border border-slate-50/80 hover:bg-white hover:border-blue-50 transition-all cursor-pointer relative"><p className="text-xs text-slate-800 font-bold leading-relaxed italic whitespace-pre-wrap">{trade.notes || t.noComments}</p><div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity"><MessageSquare size={14} className="text-blue-900/50" /></div></div>}</div>
+               <div className="space-y-4"><div className="flex items-center justify-between"><div className="flex items-center gap-2"><div className="w-1.5 h-4 bg-slate-200 rounded-full"></div><h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{t.retrospective}</h3></div>{!isEditingNotes && <button onClick={() => setIsEditingNotes(true)} className="text-blue-500 hover:text-blue-700 transition-colors flex items-center gap-1.5"><Edit2 size={10} /><span className="text-[9px] font-black uppercase">{t.editJournal}</span></button>}</div>{isEditingNotes ? <div className="flex flex-col gap-3 animate-in fade-in slide-in-from-top-4 bg-slate-50 p-6 rounded-[2.5rem] border border-blue-100"><textarea autoFocus rows={6} value={trade.notes || ''} onChange={(e) => updateTradeNotes(e.target.value)} className="w-full bg-white border border-slate-200 rounded-2xl px-5 py-4 text-xs font-bold focus:outline-none focus:ring-4 focus:ring-blue-500/10 resize-none shadow-sm text-slate-800" placeholder="..." /><button onClick={() => setIsEditingNotes(false)} className="self-end px-6 py-2 bg-blue-600 text-white rounded-xl text-[11px] font-black uppercase shadow-xl hover:bg-slate-800 active:scale-95 transition-all">{t.saveRetrospective}</button></div> : <div onClick={() => setIsEditingNotes(true)} className="group p-7 bg-slate-50/50 rounded-[2.5rem] border border-slate-50/80 hover:bg-white hover:border-blue-50 transition-all cursor-pointer relative"><p className="text-xs text-slate-800 font-bold leading-relaxed italic whitespace-pre-wrap">{trade.notes || t.noComments}</p><div className="absolute top-4 right-4 opacity-0 group-hover:opacity-100 transition-opacity"><MessageSquare size={14} className="text-blue-900/50" /></div></div>}</div>
                <div className="space-y-4"><div className="flex items-center gap-2"><div className="w-1.5 h-4 bg-slate-200 rounded-full"></div><h3 className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{t.executionDetails || 'Details'}</h3></div><div className="grid grid-cols-2 gap-3"><DetailMiniCard label={t.strategyTagsLabel} value={trade.strategy || 'Manual'} /><DetailMiniCard label={t.tradingSessions} value={trade.session || 'Global'} /></div></div>
             </div>
             {isOpenTrade && (
@@ -386,7 +523,13 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
         </div>
       </div>
       {isViewportEditorOpen && currentImage && <ViewportEditor image={currentImage.data} initialViewport={currentImage.viewport} onCancel={() => setIsViewportEditorOpen(false)} onConfirm={(v) => updateImageViewport(activeImageIndex, v)} t={t} />}
-      {isLightboxOpen && currentImage && <div className="fixed inset-0 z-[300] bg-black/98 flex flex-col animate-in fade-in duration-500"><div className="absolute top-0 left-0 right-0 p-8 flex justify-between items-center z-10"><div className="flex flex-col"><span className="text-white font-black text-lg tracking-tighter mono uppercase">{trade.symbol}</span><span className="text-white/40 text-[10px] font-black uppercase tracking-[0.2em]">Evidence {activeImageIndex + 1} OF {trade.images.length}</span></div><button onClick={() => setIsLightboxOpen(false)} className="w-14 h-14 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-all border border-white/20"><X size={28} strokeWidth={2.5} /></button></div><div className="flex-1 flex items-center justify-center p-4"><img src={currentImage.data} className="max-w-full max-h-full object-contain shadow-[0_0_100px_rgba(0,0,0,0.5)] animate-in zoom-in duration-300" alt="Full Screen" /></div></div>}
+      {isImageEditorOpen && currentImage && <ImageEditor image={currentImage.data} initialAnnotations={currentImage.annotations} onConfirm={(ann) => updateImageAnnotations(activeImageIndex, ann)} onCancel={() => setIsImageEditorOpen(false)} t={t} />}
+      {isLightboxOpen && currentImage && <div className="fixed inset-0 z-[300] bg-black/98 flex flex-col animate-in fade-in duration-500"><div className="absolute top-0 left-0 right-0 p-8 flex justify-between items-center z-10"><div className="flex flex-col"><span className="text-white font-black text-lg tracking-tighter mono uppercase">{trade.symbol}</span><span className="text-white/40 text-[10px] font-black uppercase tracking-[0.2em]">Evidence {activeImageIndex + 1} OF {trade.images.length}</span></div><button onClick={() => setIsLightboxOpen(false)} className="w-14 h-14 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-all border border-white/20"><X size={28} strokeWidth={2.5} /></button></div><div className="flex-1 flex items-center justify-center p-4 relative">
+        <div className="relative max-w-full max-h-full">
+          <img src={currentImage.data} className="max-w-full max-h-full object-contain shadow-[0_0_100px_rgba(0,0,0,0.5)] animate-in zoom-in duration-300" alt="Full Screen" />
+          {currentImage.annotations && <AnnotationOverlay annotations={currentImage.annotations} />}
+        </div>
+      </div></div>}
       {isShareModalOpen && <ShareTradeModal trade={trade} onClose={() => setIsShareModalOpen(false)} mode={mode} />}
     </>
   );

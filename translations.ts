@@ -1,3 +1,4 @@
+
 import { Language } from './types';
 
 export const translations: Record<Language, any> = {
@@ -107,6 +108,7 @@ export const translations: Record<Language, any> = {
     confirmRange: '確認範圍',
     viewportTitle: '調整可視範圍 (VIEWPORT)',
     close: '關閉',
+    enterText: '輸入文字內容：',
     // Analytics
     dataPeriod: '資料期間篩選',
     waitData: '等待數據中...',
@@ -294,6 +296,7 @@ export const translations: Record<Language, any> = {
     confirmRange: 'Confirm Range',
     viewportTitle: 'Adjust Viewport',
     close: 'Close',
+    enterText: 'Enter text content:',
     // Analytics
     dataPeriod: 'Period Filter',
     waitData: 'Waiting for Data...',
@@ -481,6 +484,7 @@ export const translations: Record<Language, any> = {
     confirmRange: 'Konfirmasi Area',
     viewportTitle: 'Atur Tampilan',
     close: 'Tutup',
+    enterText: 'Masukkan teks:',
     // Analytics
     dataPeriod: 'Filter Periode',
     waitData: 'Menunggu Data...',

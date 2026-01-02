@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useRef } from 'react';
 import { Trade, DayStats, UserSettings, CalendarLayout } from '../types';
 import { ChevronLeft, ChevronRight, LayoutGrid, List, ChevronDown, Filter, X, Triangle, AlertTriangle } from 'lucide-react';
 import { translations } from '../translations';
@@ -19,6 +19,10 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
   const [layoutMode, setLayoutMode] = useState<CalendarLayout>('GRID');
   const [activeTagFilter, setActiveTagFilter] = useState<string | null>(null);
   const [isFilterExpanded, setIsFilterExpanded] = useState(false);
+
+  const touchStartX = useRef<number | null>(null);
+  const touchEndX = useRef<number | null>(null);
+  const minSwipeDistance = 50;
 
   const lang = settings?.language || 'zh-TW';
   const t = translations[lang] || translations['zh-TW'];
@@ -118,6 +122,28 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
   const prevMonth = () => onDateChange(new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1));
   const nextMonth = () => onDateChange(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
 
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchEndX.current = null;
+    touchStartX.current = e.targetTouches[0].clientX;
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    touchEndX.current = e.targetTouches[0].clientX;
+  };
+
+  const handleTouchEnd = () => {
+    if (!touchStartX.current || !touchEndX.current) return;
+    const distance = touchStartX.current - touchEndX.current;
+    const isLeftSwipe = distance > minSwipeDistance;
+    const isRightSwipe = distance < -minSwipeDistance;
+
+    if (isLeftSwipe) {
+      nextMonth();
+    } else if (isRightSwipe) {
+      prevMonth();
+    }
+  };
+
   const renderGridView = () => {
     const days = [];
     for (let i = 0; i < firstDayOfMonth; i++) {
@@ -203,7 +229,12 @@ const TradeCalendar: React.FC<TradeCalendarProps> = ({ trades, currentDate, sele
       );
     }
     return (
-      <div className="grid grid-cols-7 gap-1.5 sm:gap-2">
+      <div 
+        className="grid grid-cols-7 gap-1.5 sm:gap-2 touch-pan-y"
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+      >
         {weekLabels.map(day => (
           <div key={day} className="text-[8px] font-black text-blue-900/70 text-center pb-1 uppercase tracking-[0.2em]">{day}</div>
         ))}

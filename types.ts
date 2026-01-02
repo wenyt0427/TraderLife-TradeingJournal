@@ -12,10 +12,23 @@ export interface Viewport {
   h: number; // percentage 0-100
 }
 
+export interface Annotation {
+  id: string;
+  type: 'brush' | 'arrow' | 'rect' | 'text' | 'line' | 'eraser';
+  points?: { x: number; y: number }[]; // percentage 0-100
+  start?: { x: number; y: number };
+  end?: { x: number; y: number };
+  text?: string;
+  color: string;
+  width: number;
+  rotation?: number;
+}
+
 export interface TradeImage {
   data: string; // base64
   description?: string;
   viewport?: Viewport;
+  annotations?: Annotation[];
 }
 
 export interface Trade {
