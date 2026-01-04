@@ -91,7 +91,8 @@ const AnnotationOverlay: React.FC<{ annotations: Annotation[] }> = ({ annotation
         const x2 = (a.end.x / 100) * rect.width;
         const y2 = (a.end.y / 100) * rect.height;
         ctx.beginPath();
-        ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
         ctx.stroke();
         const angle = Math.atan2(y2 - y1, x2 - x1);
         const headlen = ctx.lineWidth * 4;
@@ -313,18 +314,24 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
   const saveTags = () => { if (onUpdate) onUpdate({ ...trade, tags: tempTags }); setIsEditingTags(false); };
   const toggleTempTag = (tag: string) => { setTempTags(prev => prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag]); };
   const handleAddNewTag = () => { const val = newTagInput.trim(); if (val && !tempTags.includes(val)) { setTempTags(prev => [...prev, val]); setNewTagInput(''); } };
+  
   const saveStats = () => {
-    const p = parseFloat(tempPnl); const r = parseFloat(tempRr);
-    if (isNaN(p) || isNaN(r)) return;
+    const isStrategy = mode === 'STRATEGY';
+    const r = parseFloat(tempRr);
+    const p = isStrategy ? 0 : parseFloat(tempPnl);
+    if (isNaN(r) || (!isStrategy && isNaN(p))) return;
     if (onUpdate) onUpdate({ ...trade, pnl: p, rrRatio: r });
     setIsEditingStats(false);
   };
+
   const handleCloseTrade = () => {
-    if (!tempPnl || !tempRr) return;
-    const p = parseFloat(tempPnl); const r = parseFloat(tempRr);
-    if (isNaN(p) || isNaN(r)) return;
+    const isStrategy = mode === 'STRATEGY';
+    const r = parseFloat(tempRr);
+    const p = isStrategy ? 0 : parseFloat(tempPnl);
+    if (isNaN(r) || (!isStrategy && isNaN(p))) return;
     if (onUpdate) { onUpdate({ ...trade, pnl: p, rrRatio: r, status: 'CLOSED' }); onClose(); }
   };
+
   const handleAddNewImages = async (files: FileList | null) => {
     if (!files || !onUpdate) return;
     setIsCompressing(true);
@@ -399,16 +406,20 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
                          <span className="text-sm font-black mono text-slate-900">{trade.rrRatio}R</span>
                        </div>
                      ) : null}
-                     <div className="w-px h-8 bg-slate-100 self-center"></div>
-                     {!isEditingStats ? (
-                       <div className="text-right group cursor-pointer" onClick={() => setIsEditingStats(true)}>
-                         <div className="flex items-center justify-end gap-1 mb-0.5">
-                           <span className="text-[9px] font-black text-blue-900/60 uppercase tracking-widest">{t.pnl}</span>
-                           <Edit2 size={8} className="text-blue-500 opacity-0 group-hover:opacity-100 transition-opacity" />
-                         </div>
-                         <span className={`text-sm font-black mono ${trade.pnl >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>{isPrivacyActive ? '••••' : `$${trade.pnl.toLocaleString()}`}</span>
-                       </div>
-                     ) : null}
+                     {mode !== 'STRATEGY' && (
+                       <>
+                        <div className="w-px h-8 bg-slate-100 self-center"></div>
+                        {!isEditingStats ? (
+                          <div className="text-right group cursor-pointer" onClick={() => setIsEditingStats(true)}>
+                            <div className="flex items-center justify-end gap-1 mb-0.5">
+                              <span className="text-[9px] font-black text-blue-900/60 uppercase tracking-widest">{t.pnl}</span>
+                              <Edit2 size={8} className="text-blue-500 opacity-0 group-hover:opacity-100 transition-opacity" />
+                            </div>
+                            <span className={`text-sm font-black mono ${trade.pnl >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>{isPrivacyActive ? '••••' : `$${trade.pnl.toLocaleString()}`}</span>
+                          </div>
+                        ) : null}
+                       </>
+                     )}
                    </>
                  )}
                  {isEditingStats && !isOpenTrade && (
@@ -426,7 +437,9 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
                          )}
                        </div>
                      </div>
-                     <div className="flex flex-col gap-1"><span className="text-[7px] font-black text-blue-600 uppercase tracking-widest ml-1">P&L ($)</span><input type="number" step="0.01" value={tempPnl} onChange={e => setTempPnl(e.target.value)} className="w-20 bg-white border border-slate-200 rounded-lg py-1 px-2 text-xs font-black mono focus:outline-none" /></div>
+                     {mode !== 'STRATEGY' && (
+                        <div className="flex flex-col gap-1"><span className="text-[7px] font-black text-blue-600 uppercase tracking-widest ml-1">P&L ($)</span><input type="number" step="0.01" value={tempPnl} onChange={e => setTempPnl(e.target.value)} className="w-20 bg-white border border-slate-200 rounded-lg py-1 px-2 text-xs font-black mono focus:outline-none" /></div>
+                     )}
                      <button onClick={saveStats} className="self-end p-2 bg-emerald-500 text-white rounded-lg shadow-lg shadow-emerald-100 active:scale-90 transition-all"><Save size={14} strokeWidth={3} /></button>
                    </div>
                  )}
@@ -437,7 +450,7 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
             {isOpenTrade && (
               <div className="bg-slate-50 border border-blue-100 rounded-[2rem] p-5 shadow-sm animate-in slide-in-from-top-4 duration-500">
                 <div className="flex items-center justify-between mb-4"><div className="flex items-center gap-2"><Target size={16} className="text-blue-600" strokeWidth={2.5} /><h3 className="text-[11px] font-black text-slate-900 uppercase tracking-widest">{t.settlement}</h3></div><div className="px-2 py-0.5 bg-blue-100 text-blue-700 rounded-md text-[8px] font-black uppercase tracking-tighter">{t.enterFinalResults}</div></div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className={`grid ${mode === 'STRATEGY' ? 'grid-cols-1' : 'grid-cols-2'} gap-4`}>
                   <div className="space-y-1.5 relative" ref={rrRef}>
                     <label className="text-[9px] font-black uppercase tracking-widest text-slate-500 ml-1">{t.frequentRr}</label>
                     <div className="relative">
@@ -452,7 +465,9 @@ const TradeDetailModal: React.FC<TradeDetailModalProps> = ({ trade, onClose, onD
                       )}
                     </div>
                   </div>
-                  <div className="space-y-1.5"><label className="text-[9px] font-black uppercase tracking-widest text-slate-500 ml-1">{t.pnlAmount}</label><input type="number" step="0.01" placeholder="0.00" value={tempPnl} onChange={e => setTempPnl(e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-4 text-sm font-black mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/10 transition-all" /></div>
+                  {mode !== 'STRATEGY' && (
+                    <div className="space-y-1.5"><label className="text-[9px] font-black uppercase tracking-widest text-slate-500 ml-1">{t.pnlAmount}</label><input type="number" step="0.01" placeholder="0.00" value={tempPnl} onChange={e => setTempPnl(e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-4 text-sm font-black mono text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/10 transition-all" /></div>
+                  )}
                 </div>
               </div>
             )}

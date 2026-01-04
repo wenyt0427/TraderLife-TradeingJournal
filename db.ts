@@ -1,7 +1,6 @@
+import { Trade, UserSettings, Strategy } from './types';
 
-import { Trade, UserSettings } from './types';
-
-const DB_VERSION = 1;
+const DB_VERSION = 2; // Incremented version to add strategy store
 
 export class TraderLifeDB {
   private dbName: string;
@@ -23,6 +22,9 @@ export class TraderLifeDB {
         }
         if (!db.objectStoreNames.contains('settings')) {
           db.createObjectStore('settings', { keyPath: 'id' });
+        }
+        if (!db.objectStoreNames.contains('strategies')) {
+          db.createObjectStore('strategies', { keyPath: 'id' });
         }
       };
 
@@ -86,6 +88,39 @@ export class TraderLifeDB {
     });
   }
 
+  async getAllStrategies(): Promise<Strategy[]> {
+    const db = await this.openDB();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction('strategies', 'readonly');
+      const store = transaction.objectStore('strategies');
+      const request = store.getAll();
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  async saveStrategy(strategy: Strategy): Promise<void> {
+    const db = await this.openDB();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction('strategies', 'readwrite');
+      const store = transaction.objectStore('strategies');
+      const request = store.put(strategy);
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+    });
+  }
+
+  async deleteStrategy(id: string): Promise<void> {
+    const db = await this.openDB();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction('strategies', 'readwrite');
+      const store = transaction.objectStore('strategies');
+      const request = store.delete(id);
+      request.onsuccess = () => resolve();
+      request.onerror = () => reject(request.error);
+    });
+  }
+
   async bulkAddTrades(trades: Trade[]): Promise<void> {
     const db = await this.openDB();
     return new Promise((resolve, reject) => {
@@ -97,14 +132,29 @@ export class TraderLifeDB {
     });
   }
 
+  async bulkAddStrategies(strategies: Strategy[]): Promise<void> {
+    const db = await this.openDB();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction('strategies', 'readwrite');
+      const store = transaction.objectStore('strategies');
+      strategies.forEach(s => store.put(s));
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+    });
+  }
+
   async clearAllData(): Promise<void> {
     const db = await this.openDB();
     return new Promise((resolve, reject) => {
-      const transaction = db.transaction('trades', 'readwrite');
-      const store = transaction.objectStore('trades');
-      const request = store.clear();
-      request.onsuccess = () => resolve();
-      request.onerror = () => reject(request.error);
+      const tradeTransaction = db.transaction('trades', 'readwrite');
+      const tradeStore = tradeTransaction.objectStore('trades');
+      tradeStore.clear();
+      
+      const strategyTransaction = db.transaction('strategies', 'readwrite');
+      const strategyStore = strategyTransaction.objectStore('strategies');
+      strategyStore.clear();
+
+      resolve();
     });
   }
 }

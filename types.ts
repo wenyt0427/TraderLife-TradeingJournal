@@ -48,6 +48,17 @@ export interface Trade {
   mode: AppMode;
 }
 
+export interface Strategy {
+  id: string;
+  name: string;
+  coreLogic: string;
+  entryRules: string;
+  exitRules: string;
+  environment: string;
+  images: TradeImage[];
+  updatedAt: string;
+}
+
 export interface UserProfile {
   uid: string;
   email: string;

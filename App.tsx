@@ -8,14 +8,16 @@ import TradeCalendar from './components/TradeCalendar';
 import AddTradeModal from './components/AddTradeModal';
 import TradeDetailModal from './components/TradeDetailModal';
 import AnalyticsView from './components/AnalyticsView';
+import StrategyAnalyticsView from './components/StrategyAnalyticsView';
 import SettingsView from './components/SettingsView';
 import CategoriesView from './components/CategoriesView';
 import MonthSummary from './components/MonthSummary';
 import AdminPanelView from './components/AdminPanelView';
+import StrategyIntro from './components/StrategyIntro';
 import TraderLifeLogo from './components/Logo';
 import AuthView from './components/AuthView';
 import RecoveryModal from './components/RecoveryModal';
-import { Trade, ViewType, UserSettings, AppMode, UserProfile, SyncStatus, SyncProgress, Language } from './types';
+import { Trade, ViewType, UserSettings, AppMode, UserProfile, SyncStatus, SyncProgress, Language, Strategy } from './types';
 import { TraderLifeDB } from './db';
 import { initGoogleDriveApi, syncTradesToDrive, fetchBackupFromDrive, authorizeDrive } from './lib/googleDrive';
 import { translations } from './translations';
@@ -41,6 +43,7 @@ const App: React.FC = () => {
   const [appMode, setAppMode] = useState<AppMode>('JOURNAL');
   const [activeView, setActiveView] = useState<ViewType>('CALENDAR');
   const [trades, setTrades] = useState<Trade[]>([]);
+  const [strategies, setStrategies] = useState<Strategy[]>([]);
   const [isPrivacyActive, setIsPrivacyActive] = useState(false);
   const [isInitialized, setIsInitialized] = useState(false);
   
@@ -56,7 +59,7 @@ const App: React.FC = () => {
   const [showRecovery, setShowRecovery] = useState(false);
   const [isRecovering, setIsRecovering] = useState(false);
   const [cloudBackupInfo, setCloudBackupInfo] = useState<{ date: string; count: number; size?: string } | null>(null);
-  const [pendingRestoreData, setPendingRestoreData] = useState<{ trades: Trade[], settings: UserSettings } | null>(null);
+  const [pendingRestoreData, setPendingRestoreData] = useState<{ trades: Trade[], settings: UserSettings, strategies: Strategy[] } | null>(null);
 
   // Exit logic state
   const [showExitToast, setShowExitToast] = useState(false);
@@ -168,7 +171,7 @@ const App: React.FC = () => {
     }
   };
 
-  const syncToCloud = async (currentTrades: Trade[], currentSettings: UserSettings, interactive: boolean = true) => {
+  const syncToCloud = async (currentTrades: Trade[], currentSettings: UserSettings, currentStrategies: Strategy[], interactive: boolean = true) => {
     if (!currentUser) return;
     if (!interactive && syncStatus === 'SYNCING') return;
 
@@ -176,7 +179,7 @@ const App: React.FC = () => {
     setSyncProgress({ percentage: 0, message: 'Connecting...' });
     
     try {
-      const result = await syncTradesToDrive(currentTrades, currentSettings, (percentage, message) => {
+      const result = await syncTradesToDrive(currentTrades, currentSettings, currentStrategies, (percentage, message) => {
         setSyncProgress({ percentage, message });
       }, interactive);
       
@@ -217,7 +220,7 @@ const App: React.FC = () => {
         setCountdown(prev => {
           if (prev === null) return settings.autoSyncInterval;
           if (prev <= 1) {
-            syncToCloud(trades, settings, false);
+            syncToCloud(trades, settings, strategies, false);
             return settings.autoSyncInterval;
           }
           return prev - 1;
@@ -227,7 +230,7 @@ const App: React.FC = () => {
     } else {
       setCountdown(null);
     }
-  }, [isInitialized, currentUser, settings.autoSyncInterval, syncStatus]);
+  }, [isInitialized, currentUser, settings.autoSyncInterval, syncStatus, trades, strategies]);
 
   const handleRestoreFromCloud = async (interactive: boolean = true) => {
     if (!currentUser || !dbInstance) return;
@@ -263,6 +266,10 @@ const App: React.FC = () => {
     try {
       await dbInstance.clearAllData();
       await dbInstance.bulkAddTrades(pendingRestoreData.trades);
+      if (pendingRestoreData.strategies) {
+        await dbInstance.bulkAddStrategies(pendingRestoreData.strategies);
+        setStrategies(pendingRestoreData.strategies);
+      }
       await dbInstance.saveSettings(settings);
       setTrades(pendingRestoreData.trades);
       setPendingRestoreData(null);
@@ -307,12 +314,17 @@ const App: React.FC = () => {
       try {
         let idbTrades = await dbInstance.getAllTrades();
         let idbSettings = await dbInstance.getSettings();
+        let idbStrategies = await dbInstance.getAllStrategies();
         
         if (idbSettings) {
           setSettings({ ...idbSettings, language: settings.language });
         }
         
-        if (idbTrades.length > 0) { setTrades(idbTrades); setIsInitialized(true); }
+        setStrategies(idbStrategies);
+        if (idbTrades.length > 0 || idbStrategies.length > 0) { 
+          setTrades(idbTrades); 
+          setIsInitialized(true); 
+        }
         else handleRestoreFromCloud(false);
       } catch (e) { setIsInitialized(true); }
     };
@@ -345,12 +357,29 @@ const App: React.FC = () => {
     setTrades(prev => prev.filter(trade => trade.id !== id));
   };
 
+  const handleSaveStrategy = async (strategy: Strategy) => {
+    if (!dbInstance) return;
+    await dbInstance.saveStrategy(strategy);
+    setStrategies(prev => {
+      const idx = prev.findIndex(s => s.id === strategy.id);
+      if (idx !== -1) return prev.map(s => s.id === strategy.id ? strategy : s);
+      return [strategy, ...prev];
+    });
+  };
+
+  const handleDeleteStrategy = async (id: string) => {
+    if (!dbInstance) return;
+    await dbInstance.deleteStrategy(id);
+    setStrategies(prev => prev.filter(s => s.id !== id));
+  };
+
   const handleDeleteAllData = async () => {
     if (!dbInstance) return;
     try {
       await dbInstance.clearAllData();
       setTrades([]);
-      await syncToCloud([], settings, true);
+      setStrategies([]);
+      await syncToCloud([], settings, [], true);
     } catch (e) { alert("Wipe failed."); }
   };
 
@@ -400,7 +429,7 @@ const App: React.FC = () => {
             </div>
           </div>
           <div className="flex items-center gap-1 sm:gap-2">
-            <div onClick={() => syncToCloud(trades, settings, true)} className={`group flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer border ${syncStatus === 'SYNCING' ? 'bg-blue-50 text-blue-500 border-blue-100' : syncStatus === 'SUCCESS' ? 'bg-emerald-50 text-emerald-500 border-emerald-100' : syncStatus === 'UNAUTHORIZED' ? 'bg-rose-600 text-white shadow-lg border-rose-500 ring-4 ring-rose-500/20 animate-pulse' : 'bg-white border-slate-100 text-slate-400 hover:bg-slate-50'}`}>
+            <div onClick={() => syncToCloud(trades, settings, strategies, true)} className={`group flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl transition-all cursor-pointer border ${syncStatus === 'SYNCING' ? 'bg-blue-50 text-blue-500 border-blue-100' : syncStatus === 'SUCCESS' ? 'bg-emerald-50 text-emerald-500 border-emerald-100' : syncStatus === 'UNAUTHORIZED' ? 'bg-rose-600 text-white shadow-lg border-rose-500 ring-4 ring-rose-500/20 animate-pulse' : 'bg-white border-slate-100 text-slate-400 hover:bg-slate-50'}`}>
               <div className="relative flex items-center gap-1.5">
                 {syncStatus === 'SYNCING' ? <RefreshCw size={14} className="animate-spin" /> : syncStatus === 'SUCCESS' ? <CheckCircle2 size={14} /> : syncStatus === 'UNAUTHORIZED' ? <CloudAlert size={14} /> : <Cloud size={14} />}
                 {countdown !== null && syncStatus === 'IDLE' && (
@@ -433,18 +462,26 @@ const App: React.FC = () => {
         </div>
 
         {activeView === 'CALENDAR' ? (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between px-2">
-              <MonthSummary trades={filteredTrades} currentDate={currentDate} isPrivacyActive={isPrivacyActive} settings={settings} />
+          appMode === 'STRATEGY' ? (
+            <StrategyIntro strategies={strategies} onSave={handleSaveStrategy} onDelete={handleDeleteStrategy} settings={settings} />
+          ) : (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between px-2">
+                <MonthSummary trades={filteredTrades} currentDate={currentDate} isPrivacyActive={isPrivacyActive} settings={settings} />
+              </div>
+              <TradeCalendar trades={filteredTrades} currentDate={currentDate} selectedDate={selectedDateKey} onDateChange={setCurrentDate} onSelectDay={setSelectedDateKey} onSelectTrade={setSelectedTrade} settings={settings} isPrivacyActive={isPrivacyActive} />
             </div>
-            <TradeCalendar trades={filteredTrades} currentDate={currentDate} selectedDate={selectedDateKey} onDateChange={setCurrentDate} onSelectDay={setSelectedDateKey} onSelectTrade={setSelectedTrade} settings={settings} isPrivacyActive={isPrivacyActive} />
-          </div>
-        ) : activeView === 'CATEGORIES' ? <CategoriesView trades={filteredTrades} onSelectTrade={setSelectedTrade} settings={settings} /> : 
-            activeView === 'ANALYTICS' ? <AnalyticsView trades={filteredTrades} isPrivacyActive={isPrivacyActive} settings={settings} /> : 
+          )
+        ) : activeView === 'CATEGORIES' ? <CategoriesView trades={filteredTrades} onSelectTrade={setSelectedTrade} settings={settings} strategies={strategies} appMode={appMode} /> : 
+            activeView === 'ANALYTICS' ? (
+              appMode === 'STRATEGY' 
+                ? <StrategyAnalyticsView trades={trades} strategies={strategies} settings={settings} />
+                : <AnalyticsView trades={filteredTrades} isPrivacyActive={isPrivacyActive} settings={settings} />
+            ) : 
             activeView === 'ADMIN_PANEL' ? <AdminPanelView onBack={() => setActiveView('SETTINGS')} currentUserRole={userProfile?.role} language={settings.language} /> : 
             <SettingsView 
               settings={settings} onUpdateSettings={handleUpdateSettings} isAdmin={isAdmin} onEnterAdmin={() => setActiveView('ADMIN_PANEL')} userProfile={userProfile}
-              syncStatus={syncStatus} syncProgress={syncProgress} onAuthorize={handleAuthorize} onManualSync={() => syncToCloud(trades, settings, true)}
+              syncStatus={syncStatus} syncProgress={syncProgress} onAuthorize={handleAuthorize} onManualSync={() => syncToCloud(trades, settings, strategies, true)}
               onRestoreBackup={() => handleRestoreFromCloud(true)} onDeleteAllData={handleDeleteAllData} isRecovering={isRecovering}
             />
         }
@@ -464,7 +501,7 @@ const App: React.FC = () => {
         {t.pressAgainToExit}
       </div>
 
-      {isAddModalOpen && <AddTradeModal onClose={() => setIsAddModalOpen(false)} onSave={handleSaveTrade} settings={settings} onUpdateSettings={handleUpdateSettings} />}
+      {isAddModalOpen && <AddTradeModal onClose={() => setIsAddModalOpen(false)} onSave={handleSaveTrade} settings={settings} onUpdateSettings={handleUpdateSettings} appMode={appMode} strategies={strategies} />}
       {selectedTrade && <TradeDetailModal trade={selectedTrade} onClose={() => setSelectedTrade(null)} onDelete={handleDeleteTrade} onUpdate={handleUpdateTrade} settings={settings} mode={appMode} isPrivacyActive={isPrivacyActive} />}
       {showRecovery && <RecoveryModal backupInfo={cloudBackupInfo} isLoading={isRecovering} syncProgress={syncProgress} onRestore={finalizeRestore} onCancel={() => { setShowRecovery(false); setIsInitialized(true); setPendingRestoreData(null); }} language={settings.language} />}
     </div>

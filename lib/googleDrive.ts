@@ -1,4 +1,4 @@
-import { Trade, UserSettings } from '../types';
+import { Trade, UserSettings, Strategy } from '../types';
 
 // 請填入您的 Google Cloud 憑證
 const CLIENT_ID = '997802810278-a4g0g37e7jhlpf8l24bq2lmrj3h6un9d.apps.googleusercontent.com';
@@ -81,6 +81,7 @@ export const authorizeDrive = async (): Promise<string> => {
 export const syncTradesToDrive = async (
   trades: Trade[], 
   settings: UserSettings,
+  strategies: Strategy[],
   onProgress: (percentage: number, message: string) => void,
   interactive: boolean = true
 ): Promise<{ updatedAt: string, size: string, limit: string, tradeCount: number }> => {
@@ -90,7 +91,7 @@ export const syncTradesToDrive = async (
     
     onProgress(40, "正在讀取雲端金庫狀態...");
     const fileName = 'traderlife_backup.json';
-    const fileContent = JSON.stringify({ trades, settings, updatedAt: new Date().toISOString() });
+    const fileContent = JSON.stringify({ trades, settings, strategies, updatedAt: new Date().toISOString() });
     
     // 1. Search for existing file in appDataFolder
     const response = await (window as any).gapi.client.drive.files.list({
@@ -175,7 +176,7 @@ export const syncTradesToDrive = async (
 export const fetchBackupFromDrive = async (
   onProgress: (percentage: number, message: string) => void,
   interactive: boolean = true
-): Promise<{ data: { trades: Trade[], settings: UserSettings }, size: string, modifiedTime: string, limit: string } | null> => {
+): Promise<{ data: { trades: Trade[], settings: UserSettings, strategies: Strategy[] }, size: string, modifiedTime: string, limit: string } | null> => {
   onProgress(20, "連線至 Google Drive...");
   await getAccessToken((msg) => onProgress(30, msg), interactive);
   

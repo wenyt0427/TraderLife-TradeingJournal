@@ -1,6 +1,7 @@
+
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { X, Check, DollarSign, Activity, Trash2, ChevronDown, Clock, Calendar as CalendarIcon, Type, Plus, Tag as TagIcon, Sparkles, Image as ImageIcon, MapPin, AlignLeft, Hash, Target, Save, Maximize2, Edit2, Crop, LayoutList, PenTool } from 'lucide-react';
-import { Trade, TradeSide, UserSettings, TradeImage, Viewport, TradeStatus, Annotation } from '../types';
+import { Trade, TradeSide, UserSettings, TradeImage, Viewport, TradeStatus, Annotation, AppMode, Strategy } from '../types';
 import { compressImage } from '../imageUtils';
 import { translations } from '../translations';
 import ImageEditor from './ImageEditor';
@@ -90,7 +91,8 @@ const AnnotationOverlay: React.FC<{ annotations: Annotation[] }> = ({ annotation
         const x2 = (a.end.x / 100) * rect.width;
         const y2 = (a.end.y / 100) * rect.height;
         ctx.beginPath();
-        ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
         ctx.stroke();
         const angle = Math.atan2(y2 - y1, x2 - x1);
         const headlen = ctx.lineWidth * 4;
@@ -136,6 +138,8 @@ interface AddTradeModalProps {
   onSave: (trade: Omit<Trade, 'id'>) => void;
   settings: UserSettings;
   onUpdateSettings?: (settings: UserSettings) => void;
+  appMode?: AppMode;
+  strategies?: Strategy[];
 }
 
 const ViewportEditor: React.FC<{
@@ -262,7 +266,7 @@ const ViewportEditor: React.FC<{
   );
 };
 
-const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings, onUpdateSettings }) => {
+const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings, onUpdateSettings, appMode, strategies }) => {
   const t = useMemo(() => translations[settings.language] || translations['zh-TW'], [settings.language]);
   
   const [useTime, setUseTime] = useState(settings?.defaultTimePrecision === 'DATE_TIME');
@@ -453,16 +457,22 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!symbol) return;
+    
+    const isStrategy = appMode === 'STRATEGY';
+    if (isStrategy && !strategy) return;
+
     let parsedPnl = 0;
     let parsedRr = 0;
+    
     if (status === 'CLOSED') {
-      parsedPnl = parseFloat(pnl);
+      parsedPnl = isStrategy ? 0 : parseFloat(pnl);
       parsedRr = parseFloat(rrRatio);
-      if (isNaN(parsedPnl) || isNaN(parsedRr)) return;
+      if ((!isStrategy && isNaN(parsedPnl)) || isNaN(parsedRr)) return;
     } else {
-      parsedPnl = parseFloat(pnl) || 0;
+      parsedPnl = isStrategy ? 0 : (parseFloat(pnl) || 0);
       parsedRr = parseFloat(rrRatio) || 0;
     }
+
     const finalDate = useTime ? new Date(dateTimeValue).toISOString() : new Date(dateValue).toISOString();
     onSave({ 
       date: finalDate, 
@@ -576,16 +586,37 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">{t.pnlAmount} {status === 'OPEN' && '(Optional)'}</label>
-                  <input required={status === 'CLOSED'} type="number" step="0.01" placeholder="0.00" value={pnl} onChange={(e) => setPnl(e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-[11px] font-black text-slate-900 focus:outline-none mono" />
-                </div>
+                {appMode !== 'STRATEGY' && (
+                  <div className="space-y-1">
+                    <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1">{t.pnlAmount} {status === 'OPEN' && '(Optional)'}</label>
+                    <input required={status === 'CLOSED'} type="number" step="0.01" placeholder="0.00" value={pnl} onChange={(e) => setPnl(e.target.value)} className="w-full bg-white border border-slate-200 rounded-xl py-2.5 px-3 text-[11px] font-black text-slate-900 focus:outline-none mono" />
+                  </div>
+                )}
               </div>
 
               <div className="space-y-2">
-                <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1 flex items-center gap-1.5"><TagIcon size={10} /> {t.strategyTagsLabel}</label>
-                <div className="p-4 bg-slate-50 border border-slate-100 rounded-[1.5rem]">
-                  <div className="flex flex-wrap gap-1.5">{settings?.frequentTags && settings.frequentTags.length > 0 ? settings.frequentTags.map(tag => <button key={tag} type="button" onClick={() => toggleTag(tag)} className={`px-2.5 py-1.5 rounded-lg text-[9px] font-black transition-all border ${selectedTags.includes(tag) ? 'bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-100' : 'bg-white border-slate-200 text-blue-900/40 hover:border-blue-300'}`}>#{tag}</button>) : <span className="text-[9px] font-black text-blue-900/20 uppercase tracking-widest">{t.noDefaultTags}</span>}</div>
+                <label className="block text-[8px] font-black text-blue-900/80 tracking-widest uppercase ml-1 flex items-center gap-1.5"><TagIcon size={10} /> {t.strategyTagsLabel} {appMode === 'STRATEGY' && <span className="text-rose-500">*</span>}</label>
+                <div className={`p-4 bg-slate-50 border rounded-[1.5rem] transition-colors ${appMode === 'STRATEGY' && !strategy ? 'border-rose-200 bg-rose-50/20' : 'border-slate-100'}`}>
+                  {appMode === 'STRATEGY' ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {strategies && strategies.length > 0 ? strategies.map(s => (
+                        <button 
+                          key={s.id} 
+                          type="button" 
+                          onClick={() => setStrategy(s.name)} 
+                          className={`px-2.5 py-1.5 rounded-lg text-[9px] font-black transition-all border ${strategy === s.name ? 'bg-emerald-600 border-emerald-600 text-white shadow-lg shadow-emerald-100' : 'bg-white border-slate-200 text-blue-900/40 hover:border-blue-300'}`}
+                        >
+                          {s.name}
+                        </button>
+                      )) : <span className="text-[9px] font-black text-blue-900/20 uppercase tracking-widest">{t.noStrategies}</span>}
+                    </div>
+                  ) : (
+                    <div className="flex flex-wrap gap-1.5">
+                      {settings?.frequentTags && settings.frequentTags.length > 0 ? settings.frequentTags.map(tag => (
+                        <button key={tag} type="button" onClick={() => toggleTag(tag)} className={`px-2.5 py-1.5 rounded-lg text-[9px] font-black transition-all border ${selectedTags.includes(tag) ? 'bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-100' : 'bg-white border-slate-200 text-blue-900/40 hover:border-blue-300'}`}>#{tag}</button>
+                      )) : <span className="text-[9px] font-black text-blue-900/20 uppercase tracking-widest">{t.noDefaultTags}</span>}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -671,7 +702,14 @@ const AddTradeModal: React.FC<AddTradeModalProps> = ({ onClose, onSave, settings
                 )}
               </div>
             </div>
-            <button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white font-black text-[11px] tracking-widest py-4 rounded-2xl shadow-xl shadow-blue-200 transition-all flex items-center justify-center gap-2 uppercase"><Check size={18} strokeWidth={3} />{t.saveTrade}</button>
+            <button 
+              type="submit" 
+              className={`w-full font-black text-[11px] tracking-widest py-4 rounded-2xl shadow-xl transition-all flex items-center justify-center gap-2 uppercase ${
+                appMode === 'STRATEGY' && !strategy ? 'bg-slate-200 text-slate-400 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700 text-white shadow-blue-200'
+              }`}
+            >
+              <Check size={18} strokeWidth={3} />{t.saveTrade}
+            </button>
           </form>
         </div>
       </div>
