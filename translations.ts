@@ -1,4 +1,3 @@
-
 import { Language } from './types';
 
 export const translations: Record<Language, any> = {
@@ -10,6 +9,11 @@ export const translations: Record<Language, any> = {
     adminPanel: '管理控制台',
     journal: '日誌',
     backtest: '回測',
+    strategyMode: '策略',
+    strategyIntro: '策略介紹',
+    strategyRecords: '策略紀錄',
+    strategyStats: '策略統計',
+    underDevelopment: '正在開發中',
     logout: '登出',
     sync: '雲端備份與同步',
     syncing: '同步中...',
@@ -198,6 +202,11 @@ export const translations: Record<Language, any> = {
     adminPanel: 'Admin Panel',
     journal: 'Journal',
     backtest: 'Backtest',
+    strategyMode: 'Strategy',
+    strategyIntro: 'Strategy Intro',
+    strategyRecords: 'Strategy Records',
+    strategyStats: 'Strategy Stats',
+    underDevelopment: 'Under Development',
     logout: 'Logout',
     sync: 'Cloud Backup & Sync',
     syncing: 'Syncing...',
@@ -386,6 +395,11 @@ export const translations: Record<Language, any> = {
     adminPanel: 'Panel Admin',
     journal: 'Jurnal',
     backtest: 'Backtest',
+    strategyMode: 'Strategi',
+    strategyIntro: 'Pengenalan Strategi',
+    strategyRecords: 'Catatan Strategi',
+    strategyStats: 'Statistik Strategi',
+    underDevelopment: 'Sedang Dikembangkan',
     logout: 'Keluar',
     sync: 'Sinkronisasi Cloud',
     syncing: 'Sinkronisasi...',

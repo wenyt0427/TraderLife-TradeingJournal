@@ -1,5 +1,5 @@
 export type TradeSide = 'LONG' | 'SHORT';
-export type AppMode = 'JOURNAL' | 'BACKTEST';
+export type AppMode = 'JOURNAL' | 'BACKTEST' | 'STRATEGY';
 export type TradeStatus = 'OPEN' | 'CLOSED';
 export type UserRole = 'USER' | 'ADMIN' | 'SUPER_ADMIN';
 export type AccountStatus = 'PENDING' | 'ACTIVE' | 'EXPIRED' | 'BLOCKED';
@@ -45,6 +45,7 @@ export interface Trade {
   tags: string[];
   status?: TradeStatus;
   updatedAt?: string; // Added for sync conflict resolution
+  mode: AppMode;
 }
 
 export interface UserProfile {
